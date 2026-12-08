@@ -1,436 +1,162 @@
---[[ VD HUB v3 (Delta Mobile) - Violence District
-  Abas: Auto Stuff, Assistance, Exploits, Speed, Place, World.
-  NAO TESTADO NO JOGO. Nomes internos do jogo sao detectados por palavras-chave
-  (tabelas W, ATTACK_WORDS, KINDS). Opcoes sem suporte aparecem marcadas "n/d" com o motivo.
-  Para usar sua imagem como logo: LOGO_IMAGE = "rbxassetid://SEU_ID"
+--[[ VD HUB - PATCHES DE OTIMIZACAO
+Cada bloco SUBSTITUI o trecho indicado do script original.
+Ordem importa onde dito.
 ]]
-local LOGO_IMAGE = ""
-
-local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
-local UIS = game:GetService("UserInputService")
-local VIM = game:GetService("VirtualInputManager")
-local Lighting = game:GetService("Lighting")
-local StarterGui = game:GetService("StarterGui")
-local GuiService = game:GetService("GuiService")
-local WS = workspace
-local lp = Players.LocalPlayer
-
-for _, n in ipairs({ "VDCleanup", "VDExtraCleanup", "ESPCleanup" }) do
-    local f = getgenv()[n]
-    if f then pcall(f) end
-end
-
-local function getParent()
-    local ok, ui = pcall(function() return gethui and gethui() end)
-    if ok and ui then return ui end
-    local ok2, core = pcall(function() return game:GetService("CoreGui") end)
-    if ok2 and core then return core end
-    return lp:WaitForChild("PlayerGui")
-end
-local guiParent = getParent()
 
 -- =====================================================================
--- CONFIG
+-- 1) norm() com cache  (substitui a funcao norm original, na secao UTIL)
+--    has() chama norm() em quase tudo; sem cache era lower+gsub toda vez.
 -- =====================================================================
-local P = Color3.fromRGB(139, 92, 246)
-local function D()
-    return {
-        -- Auto Stuff
-        parry_on = false, parry_key = "Q", parry_dist = 10, parry_face = true, parry_anim = true,
-        parry_circle = true, parry_style = "Sphere", parry_col = P,
-        crouch_on = false, crouch_key = "C", crouch_radius = 20, crouch_hold = true,
-        crouch_circle = false, crouch_style = "Ring", crouch_col = Color3.fromRGB(80, 200, 255),
-        pallet_on = false, pallet_key = "E", pallet_radius = 12, pallet_face = true, pallet_attack = false,
-        pallet_swap = false, pallet_swapmax = 2, pallet_circle = true, pallet_style = "Ring",
-        pallet_col = Color3.fromRGB(255, 220, 80),
-        sc_on = false, sc_perfect = true,
-        moon_on = false, moon_key = "V", moon_key_btn = false, moon_amp = 180, moon_stut = 4,
-        dag_key = "X", dag_key_btn = false, dag_face = true, dag_anim = "", dag_freeze = 0.4, dag_speed = 1, dag_cd = 3,
-        -- Assistance
-        flash_on = false, flash_fov = 60, flash_dist = 60, flash_smooth = 0.3, flash_silent = false, flash_vis = true,
-        trk_on = false, trk_hud = true, trk_style = "Lista", trk_ind = true,
-        gun_on = false, gun_fov = 60, gun_dist = 100, gun_smooth = 0.3, gun_silent = false, gun_vis = true,
-        spear_on = false, spear_enemy = true, spear_tracers = true, spear_land = true, spear_dist = true,
-        spear_dots = false, spear_lock = false, spear_aim = false, spear_fov = 150, spear_showfov = true,
-        spear_smooth = 0.3, spear_part = "Head", spear_tcol = P, spear_lcol = Color3.fromRGB(255, 80, 80),
-        spear_vis = "Pontos", spear_speed = 100, spear_grav = true,
-        -- Exploits
-        shoot_force = false,
-        fpd_key = "R", fpd_key_btn = false, fpd_tp = false, fpd_range = 20,
-        -- Speed
-        boost_on = false, boost_mult = 1.3, boost_dur = 1.5, boost_key = "Z", boost_key_btn = false,
-        vault_on = false, vault_mult = 1.5, vault_medium = true, vault_win = true, vault_pal = true, vault_snap = false,
-        cs_on = false, cs_mult = 1.2, cs_key = "B", cs_key_btn = false,
-        as_on = false, as_mult = 1.2, as_radius = 25, as_circle = false, as_style = "Ring", as_col = P,
-        qr_on = false, qr_auto = true, qr_pct = 20, qr_dur = 3,
-        fly_on = false, fly_speed = 50, fly_key = "F", fly_key_btn = false,
-        ctp_key = "T", ctp_key_btn = false, ctp_h = 3,
-        -- Place
-        eoh_on = false, eoh_dist = 200, eoh_gmode = "Highlight", eoh_gcol = Color3.fromRGB(80, 220, 255),
-        eoh_pmode = "Highlight", eoh_pcol = Color3.fromRGB(255, 220, 80),
-        eoh_wmode = "Off", eoh_wcol = Color3.fromRGB(80, 255, 120),
-        hc_on = false, hc_mode = "Highlight", hc_col = P, hc_out = Color3.fromRGB(255, 255, 255), hc_tr = 0.5,
-        oa_on = false, oa_surv = Color3.fromRGB(80, 255, 120), oa_gen = Color3.fromRGB(80, 220, 255),
-        oa_hook = Color3.fromRGB(255, 130, 40), oa_lever = false, oa_blood = Color3.fromRGB(120, 0, 0),
-        ka_on = false, ka_style = "Both", ka_col = P, ka_rainbow = false, ka_speed = 1,
-        gfx_low = false, gfx_shadows = false,
-        hud_dbd = false, hud_scale = 1, hud_y = 0.5, hud_hidehp = false,
-        -- World
-        amb_on = false, fullbright = false, amb_col = Color3.fromRGB(70, 70, 90), out_col = Color3.fromRGB(70, 70, 90),
-        cst_col = Color3.fromRGB(0, 0, 0), csb_col = Color3.fromRGB(0, 0, 0), brightness = 2, exposure = 0,
-        sky_on = false, sky_preset = "Padrao", sky_celestial = true, sky_custom = "",
-        time_on = false, clock = 14, shadows = true, fog_on = false, fog_col = Color3.fromRGB(20, 18, 28),
-        fog_start = 0, fog_end = 500, fov_on = false, fov = 90,
-        smooth_on = false, smooth_key = "N", smooth_key_btn = false, dead = 1.5, lag = 8, idle = 1.5,
-    }
-end
-local function deepAssign(dst, src)
-    for k, v in pairs(src) do dst[k] = v end
-end
-getgenv().VDSession = getgenv().VDSession or {}
-local cfg = getgenv().VDSession
-for k, v in pairs(D()) do if cfg[k] == nil then cfg[k] = v end end
-
--- Palavras-chave (ajuste se o jogo usar outros nomes)
-local KILLER_WORDS = { "killer", "murderer", "assassin", "butcher", "veil" }
-local ATTACK_WORDS = { "attack", "swing", "hit", "slash", "lunge", "stab", "strike", "throw" }
-local SKILL_WORDS = { "skillcheck", "skill", "qte" }
-local NEEDLE_WORDS = { "needle", "pointer", "indicator", "cursor", "arrow", "hand", "marker" }
-local ZONE_WORDS = { "success", "zone", "good", "target", "perfect", "great", "area" }
-local STATE_KEYS = { "state", "status", "condition" }
-local W = {
-    injured = { "injured", "wounded", "hurt" }, downed = { "downed", "knocked", "dying", "crawl" },
-    hooked = { "hooked", "hanging", "caged", "impaled" }, stun = { "stun" }, perk = { "perk" },
-    dropped = { "dropped", "fallen", "used", "broken" }, done = { "completed", "done", "repaired", "finished" },
-    abil = { "cooldown", "ability", "charge", "power", "dash", "cd" },
-}
-local KINDS = {
-    pallet = { "pallet" }, gen = { "generator" }, window = { "window", "vault" }, lever = { "lever", "exitgate" },
-}
-
--- =====================================================================
--- UTIL
--- =====================================================================
-local conns, errs = {}, {}
-local function track(c) conns[#conns + 1] = c return c end
-local function safe(name, fn, ...)
-    local ok, err = pcall(fn, ...)
-    if not ok and not errs[name] then errs[name] = err warn("[VD] " .. name .. ": " .. tostring(err)) end
-end
-local function norm(s) return (string.lower(tostring(s)):gsub("[%s_%-]", "")) end
-local function has(s, list)
-    s = norm(s)
-    for _, w in ipairs(list) do if s:find(w, 1, true) then return true end end
-    return false
-end
-local function rootOf(ch) return ch and ch:FindFirstChild("HumanoidRootPart") end
-local function mk(class, props, parent)
-    local o = Instance.new(class)
-    for k, v in pairs(props) do o[k] = v end
-    if parent then o.Parent = parent end
-    return o
-end
-local function corner(o, r) mk("UICorner", { CornerRadius = UDim.new(0, r or 6) }, o) end
-local function flagged(inst, words)
-    if not inst then return false end
-    for k, v in pairs(inst:GetAttributes()) do
-        if has(k, words) then
-            if v == true or (type(v) == "number" and v ~= 0) then return true end
-            if type(v) == "string" and v ~= "" and norm(v) ~= "false" and norm(v) ~= "none" then return true end
-        end
-        if type(v) == "string" and has(k, STATE_KEYS) and has(v, words) then return true end
+local normCache, normCount = {}, 0
+local function norm(s)
+    s = tostring(s)
+    local r = normCache[s]
+    if r == nil then
+        r = string.lower(s):gsub("[%s_%-]", "")
+        if normCount > 3000 then normCache, normCount = {}, 0 end -- evita crescer sem limite
+        normCache[s] = r
+        normCount += 1
     end
-    for _, c in ipairs(inst:GetChildren()) do
-        if c:IsA("BoolValue") and c.Value and has(c.Name, words) then return true end
-    end
-    return false
-end
-local function isKiller(plr)
-    local t = plr.Team
-    if t and has(t.Name, KILLER_WORDS) then return true end
-    local r = plr:GetAttribute("Role") or plr:GetAttribute("Team")
-    return typeof(r) == "string" and has(r, KILLER_WORDS)
-end
-local function survivorState(plr)
-    local ch = plr.Character
-    if not ch then return "none" end
-    local hum = ch:FindFirstChildOfClass("Humanoid")
-    if flagged(ch, W.hooked) or flagged(plr, W.hooked) then return "hook" end
-    if flagged(ch, W.downed) or flagged(plr, W.downed) then return "down" end
-    if flagged(ch, W.injured) or flagged(plr, W.injured) or (hum and hum.Health < hum.MaxHealth) then return "hurt" end
-    return "ok"
-end
-local function animNames(char)
-    local out = {}
-    local hum = char and char:FindFirstChildOfClass("Humanoid")
-    local an = hum and hum:FindFirstChildOfClass("Animator")
-    if an then
-        for _, t in ipairs(an:GetPlayingAnimationTracks()) do
-            out[#out + 1] = t.Name
-            if t.Animation and t.Animation.Name ~= t.Name then out[#out + 1] = t.Animation.Name end
-        end
-    end
-    return out
-end
-local function tapKey(name, hold)
-    local ok, kc = pcall(function() return Enum.KeyCode[name] end)
-    if not ok or not kc then return false end
-    pcall(function()
-        VIM:SendKeyEvent(true, kc, false, game)
-        task.wait(hold or 0.03)
-        VIM:SendKeyEvent(false, kc, false, game)
-    end)
-    return true
-end
-local function facing(kr, pos)
-    local v = pos - kr.Position
-    local f = Vector3.new(v.X, 0, v.Z)
-    if f.Magnitude < 0.1 then return true end
-    return kr.CFrame.LookVector:Dot(f.Unit) > 0.5
+    return r
 end
 
 -- =====================================================================
--- ESTADO / ROOT GUI
+-- 2) S com cache de "e killer"  (substitui a linha `local S = {...}`
+--    e adicione isK logo abaixo dela)
 -- =====================================================================
-local S = { killer = nil, match = false, state = {}, stunned = false, meKiller = false }
-local folder = mk("Folder", { Name = "VDFolder" }, guiParent)
-local gui = mk("ScreenGui", { Name = "VDHub", ResetOnSpawn = false, DisplayOrder = 999 }, guiParent)
-local refreshers = {}
-local function refreshAll() for _, f in ipairs(refreshers) do pcall(f) end end
-
-local function newCircle()
-    local c = {}
-    function c.set(adornee, radius, style, color, show, yoff)
-        if not show or not adornee then if c.ad then c.ad.Visible = false end return end
-        if c.style ~= style or not (c.ad and c.ad.Parent) then
-            if c.ad then c.ad:Destroy() end
-            c.style = style
-            if style == "Sphere" then
-                c.ad = mk("SphereHandleAdornment", { Transparency = 0.85, AlwaysOnTop = true, ZIndex = 1 }, folder)
-            else
-                c.ad = mk("CylinderHandleAdornment", { Transparency = 0.55, AlwaysOnTop = true, ZIndex = 1, Height = 0.15 }, folder)
-            end
-        end
-        local a = c.ad
-        a.Adornee, a.Color3, a.Radius, a.Visible = adornee, color, radius, true
-        if style ~= "Sphere" then
-            a.InnerRadius = style == "Ring" and math.max(radius - 0.4, 0) or 0
-            a.CFrame = CFrame.new(0, yoff or 0, 0) * CFrame.Angles(math.pi / 2, 0, 0)
-        end
-    end
-    return c
+local S = { killer = nil, match = false, state = {}, stunned = false, meKiller = false, isK = {} }
+local function isK(plr)
+    local v = S.isK[plr]
+    if v == nil then v = isKiller(plr) S.isK[plr] = v end
+    return v
 end
-local cParry, cCrouch, cPallet, cAura = newCircle(), newCircle(), newCircle(), newCircle()
-
-local function fovCircle(color)
-    local f = mk("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundTransparency = 1, Visible = false }, gui)
-    corner(f, 999)
-    mk("UIStroke", { Color = color or P, Thickness = 1, Transparency = 0.3 }, f)
-    return f
-end
-local function fovPx(deg)
-    local cam = WS.CurrentCamera
-    return math.tan(math.rad(math.clamp(deg, 1, 170) / 2)) / math.tan(math.rad(cam.FieldOfView / 2)) * (cam.ViewportSize.Y / 2)
-end
-local fcFlash, fcGun, fcSpear = fovCircle(), fovCircle(Color3.fromRGB(255, 80, 80)), fovCircle()
-local function setFov(f, deg, show)
-    f.Visible = show and true or false
-    if show then local px = fovPx(deg) * 2 f.Size = UDim2.fromOffset(px, px) end
-end
+-- Depois: troque isKiller(p) por isK(p) em pickAngle, spearStep,
+-- spearAimStep, classifyHl, dbdHudStep e detect.
 
 -- =====================================================================
--- MARCADORES (pallet, gerador, janela, alavanca)
+-- 3) kindOf com cache por nome  (substitui kindOf na secao MARCADORES)
 -- =====================================================================
-local markers = {}
+local kindCache = {}
 local function kindOf(inst)
     if not (inst:IsA("Model") or inst:IsA("BasePart")) then return nil end
-    for kind, words in pairs(KINDS) do if has(inst.Name, words) then return kind end end
-end
-local function partOf(inst)
-    if inst:IsA("BasePart") then return inst end
-    return inst.PrimaryPart or inst:FindFirstChildWhichIsA("BasePart", true)
-end
-local function addMarker(inst, retry)
-    if markers[inst] then return end
-    local kind = kindOf(inst)
-    if not kind then return end
-    local parent = inst.Parent
-    if parent and parent ~= WS and kindOf(parent) == kind then return end
-    for _, p in ipairs(Players:GetPlayers()) do
-        if p.Character and inst:IsDescendantOf(p.Character) then return end
+    local n = inst.Name
+    local k = kindCache[n]
+    if k == nil then
+        k = false
+        for kind, words in pairs(KINDS) do
+            if has(n, words) then k = kind break end
+        end
+        kindCache[n] = k
     end
-    local part = partOf(inst)
-    if not part then
-        if not retry then task.delay(1, function() if inst.Parent then addMarker(inst, true) end end) end
-        return
-    end
-    markers[inst] = { inst = inst, part = part, kind = kind }
+    return k or nil
 end
-local function dropMarker(inst)
-    local m = markers[inst]
-    if m then
-        pcall(function() if m.hl then m.hl:Destroy() end end)
-        pcall(function() if m.gui then m.gui:Destroy() end end)
-        markers[inst] = nil
+
+-- =====================================================================
+-- 4) Indice de auras (substitui o bloco do scan inicial + 2 conexoes
+--    de WS.DescendantAdded/Removing da secao MARCADORES)
+--    Acaba com o WS:GetDescendants() periodico do auraStep.
+-- =====================================================================
+local BLOOD = { "blood" }
+local auraObjs = {} -- [Highlight|BasePart] = "hl" | "blood"
+local function indexAura(d)
+    if d:IsA("Highlight") then
+        auraObjs[d] = "hl"
+    elseif d:IsA("BasePart") and has(d.Name, BLOOD) then
+        auraObjs[d] = "blood"
     end
 end
 task.spawn(function()
     local n = 0
     for _, inst in ipairs(WS:GetDescendants()) do
         addMarker(inst)
+        indexAura(inst)
         n += 1
         if n % 300 == 0 then task.wait() end
     end
 end)
-track(WS.DescendantAdded:Connect(function(i) addMarker(i) end))
-track(WS.DescendantRemoving:Connect(dropMarker))
+track(WS.DescendantAdded:Connect(function(i) addMarker(i) indexAura(i) end))
+track(WS.DescendantRemoving:Connect(function(i) dropMarker(i) auraObjs[i] = nil end))
 
-local function palletAvail(m)
-    if next(m.inst:GetAttributes()) == nil then return true end
-    return not flagged(m.inst, W.dropped)
-end
-local function firePrompt(m)
-    if not fireproximityprompt then return false end
-    local p = m.prompt
-    if not (p and p.Parent) then
-        p = m.inst:FindFirstChildWhichIsA("ProximityPrompt", true)
-        if not p and m.inst.Parent then p = m.inst.Parent:FindFirstChildWhichIsA("ProximityPrompt") end
-        m.prompt = p
-    end
-    if not p or not p.Enabled then return false end
-    pcall(fireproximityprompt, p)
-    return true
-end
-local function nearestMarker(kind, pos, maxd, filter)
-    local best, bd
-    for _, m in pairs(markers) do
-        if m.kind == kind and m.part.Parent and (not filter or filter(m)) then
-            local d = (m.part.Position - pos).Magnitude
-            if d <= maxd and (not bd or d < bd) then best, bd = m, d end
-        end
-    end
-    return best, bd
-end
-
--- =====================================================================
--- AUTO STUFF
--- =====================================================================
-local cd = { parry = 0, pallet = 0, dag = 0 }
-local crouchDown, swaps = false, 0
-
-local function parryStep(root, kr, kd, now)
-    if not cfg.parry_on then cParry.set(nil) return end
-    cParry.set(root, cfg.parry_dist, cfg.parry_style, (kd and kd <= cfg.parry_dist) and Color3.fromRGB(255, 70, 70) or cfg.parry_col, cfg.parry_circle, -2.9)
-    if not (kd and kd <= cfg.parry_dist) or S.meKiller or now < cd.parry then return end
-    if cfg.parry_face and not facing(kr, root.Position) then return end
-    if cfg.parry_anim and not has(table.concat(animNames(S.killer.Character), " "), ATTACK_WORDS) then return end
-    cd.parry = now + 1
-    task.spawn(tapKey, cfg.parry_key)
-end
-
-local function crouchStep(root, kr, kd)
-    if not cfg.crouch_on then
-        cCrouch.set(nil)
-        if crouchDown then crouchDown = false pcall(function() VIM:SendKeyEvent(false, Enum.KeyCode[cfg.crouch_key], false, game) end) end
+-- auraStep novo (substitui o original; o resto da secao de auras fica igual)
+local function auraStep()
+    if not cfg.oa_on then
+        if next(hlOrig) or next(bloodOrig) or next(leverHl) then restoreAuras() end
         return
     end
-    local inside = kd and kd <= cfg.crouch_radius and not S.meKiller
-    cCrouch.set(root, cfg.crouch_radius, cfg.crouch_style, cfg.crouch_col, cfg.crouch_circle, -2.9)
-    local ok, kc = pcall(function() return Enum.KeyCode[cfg.crouch_key] end)
-    if not ok or not kc then return end
-    if cfg.crouch_hold then
-        if inside and not crouchDown then crouchDown = true pcall(function() VIM:SendKeyEvent(true, kc, false, game) end)
-        elseif not inside and crouchDown then crouchDown = false pcall(function() VIM:SendKeyEvent(false, kc, false, game) end) end
-    elseif inside and not crouchDown then
-        crouchDown = true
-        task.spawn(tapKey, cfg.crouch_key)
-    elseif not inside then
-        crouchDown = false
+    for d, kind in pairs(auraObjs) do
+        if not d.Parent then
+            auraObjs[d] = nil
+        elseif kind == "hl" then
+            if d.Parent ~= folder then
+                local k = classifyHl(d)
+                local c = (k == "surv" and cfg.oa_surv) or (k == "gen" and cfg.oa_gen) or (k == "hook" and cfg.oa_hook)
+                if c then
+                    if not hlOrig[d] then hlOrig[d] = { d.FillColor, d.OutlineColor } end
+                    if d.FillColor ~= c then d.FillColor, d.OutlineColor = c, c end
+                end
+            end
+        else
+            if not bloodOrig[d] then bloodOrig[d] = d.Color end
+            if d.Color ~= cfg.oa_blood then d.Color = cfg.oa_blood end
+        end
+    end
+    for _, m in pairs(markers) do
+        if m.kind == "lever" and cfg.oa_lever and not leverHl[m] then
+            leverHl[m] = mk("Highlight", { Adornee = m.inst, FillColor = P, OutlineColor = P, FillTransparency = 0.6, DepthMode = Enum.HighlightDepthMode.AlwaysOnTop }, folder)
+        elseif leverHl[m] and not cfg.oa_lever then
+            leverHl[m]:Destroy() leverHl[m] = nil
+        end
     end
 end
 
-local function sideSwap(m, kr)
-    local root = rootOf(lp.Character)
-    if not root then return end
-    local v = m.part.Position - kr.Position
-    local dir = Vector3.new(v.X, 0, v.Z)
-    if dir.Magnitude < 0.1 then return end
-    local target = m.part.Position + dir.Unit * 4
-    root.CFrame = CFrame.new(target.X, root.Position.Y, target.Z)
-end
-
-local function palletStep(root, kr, kd, now)
-    if not cfg.pallet_on then cPallet.set(nil) return end
-    local m = root and nearestMarker("pallet", root.Position, 30, palletAvail)
-    cPallet.set(m and m.part, cfg.pallet_radius, cfg.pallet_style, cfg.pallet_col, cfg.pallet_circle, 0)
-    if not (m and kr) or S.meKiller or now < cd.pallet then return end
-    if (kr.Position - m.part.Position).Magnitude > cfg.pallet_radius then return end
-    if cfg.pallet_face and not facing(kr, m.part.Position) then return end
-    if cfg.pallet_attack and not has(table.concat(animNames(S.killer.Character), " "), ATTACK_WORDS) then return end
-    cd.pallet = now + 2.5
-    if not firePrompt(m) then task.spawn(tapKey, cfg.pallet_key) end
-    if cfg.pallet_swap and swaps < cfg.pallet_swapmax then
-        swaps += 1
-        task.delay(0.15, function() sideSwap(m, kr) end)
+-- =====================================================================
+-- 5) detect(): so calcula estado dos sobreviventes se o HUD esta ligado
+--    (substitui detect)
+-- =====================================================================
+local function detect()
+    S.killer = nil
+    S.isK = {} -- renova cache
+    S.meKiller = isK(lp)
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= lp and p.Character and isK(p) then S.killer = p break end
     end
-end
-
--- Auto Skillcheck
-local scanSeen = {}
-local function visChain(o)
-    local cur = o
-    while cur and not cur:IsA("PlayerGui") do
-        if cur:IsA("GuiObject") and not cur.Visible then return false end
-        if cur:IsA("ScreenGui") and not cur.Enabled then return false end
-        cur = cur.Parent
+    S.match = S.killer ~= nil or S.meKiller
+    if cfg.hud_dbd then
+        for _, p in ipairs(Players:GetPlayers()) do
+            S.state[p] = (not isK(p)) and survivorState(p) or nil
+        end
     end
-    return true
+    local ch = S.killer and S.killer.Character
+    S.stunned = ch and flagged(ch, W.stun) or false
 end
-local skillRoot, lastScan, pressing = nil, 0, false
+-- No Heartbeat, troque `if acc >= 0.1` por `if acc >= 0.2`.
+
+-- =====================================================================
+-- 6) Skillcheck: cache de agulha/zona + scan mais espaçado
+--    (substitui findSkill e skillStep; findIn/pressSkill ficam iguais)
+-- =====================================================================
+local scNeedle, scZone
 local function findSkill()
     if skillRoot and skillRoot.Parent and visChain(skillRoot) then return skillRoot end
-    skillRoot = nil
-    if os.clock() - lastScan < 0.25 then return nil end
+    skillRoot, scNeedle, scZone = nil, nil, nil
+    if os.clock() - lastScan < 0.5 then return nil end
     lastScan = os.clock()
     local pg = lp:FindFirstChild("PlayerGui")
     if not pg then return nil end
     for _, d in ipairs(pg:GetDescendants()) do
-        if d:IsA("GuiObject") and not d:IsDescendantOf(gui) and has(d.Name, SKILL_WORDS) and visChain(d) then
+        if d:IsA("GuiObject") and has(d.Name, SKILL_WORDS) and not d:IsDescendantOf(gui) and visChain(d) then
             skillRoot = d
             return d
         end
     end
 end
-local function findIn(root, words)
-    for _, d in ipairs(root:GetDescendants()) do
-        if d:IsA("GuiObject") and has(d.Name, words) then return d end
-    end
-end
-local function pressSkill(root)
-    for _, d in ipairs(root:GetDescendants()) do
-        if d:IsA("TextButton") or d:IsA("ImageButton") then
-            pcall(function()
-                for _, ev in ipairs({ "MouseButton1Click", "Activated", "MouseButton1Down" }) do
-                    for _, c in ipairs(getconnections(d[ev])) do c:Fire() end
-                end
-            end)
-        end
-    end
-    tapKey("Space", 0.02)
-    pcall(function()
-        local p = root.AbsolutePosition + root.AbsoluteSize / 2
-        local inset = GuiService:GetGuiInset().Y
-        VIM:SendMouseButtonEvent(p.X, p.Y + inset, 0, true, game, 0)
-        task.wait(0.02)
-        VIM:SendMouseButtonEvent(p.X, p.Y + inset, 0, false, game, 0)
-    end)
-end
 local function skillStep()
     if not cfg.sc_on or pressing then return end
     local root = findSkill()
     if not root then return end
-    local needle, zone = findIn(root, NEEDLE_WORDS), findIn(root, ZONE_WORDS)
+    if not (scNeedle and scNeedle.Parent) then scNeedle = findIn(root, NEEDLE_WORDS) end
+    if not (scZone and scZone.Parent) then scZone = findIn(root, ZONE_WORDS) end
+    local needle, zone = scNeedle, scZone
     if not needle or not zone then return end
     local tol = cfg.sc_perfect and 3 or 12
     local hit
@@ -440,10 +166,10 @@ local function skillStep()
         hit = math.abs(((n - z + 180) % 360) - 180) <= tol
     else
         local nc = needle.AbsolutePosition + needle.AbsoluteSize / 2
-        local zp, zs = zone.AbsolutePosition, zone.AbsoluteSize
+        local zs = zone.AbsoluteSize
+        local zc = zone.AbsolutePosition + zs / 2
         local mx = cfg.sc_perfect and zs.X * 0.2 or zs.X / 2
         local my = cfg.sc_perfect and zs.Y * 0.2 or zs.Y / 2
-        local zc = zp + zs / 2
         hit = math.abs(nc.X - zc.X) <= mx and math.abs(nc.Y - zc.Y) <= my
     end
     if hit then
@@ -453,1369 +179,84 @@ local function skillStep()
     end
 end
 
--- Moonwalk
-local function moonStep(root, hum, now)
-    if not hum or not root then return end
-    if cfg.moon_on then
-        hum.AutoRotate = false
-        local md = hum.MoveDirection
-        if md.Magnitude > 0.1 then
-            local phase = cfg.moon_stut <= 0 or ((now * cfg.moon_stut) % 1) < 0.5
-            local dir = phase and (CFrame.Angles(0, math.rad(cfg.moon_amp), 0) * md) or md
-            root.CFrame = CFrame.new(root.Position, root.Position + Vector3.new(dir.X, 0, dir.Z))
-        end
-    elseif hum.AutoRotate == false then
-        hum.AutoRotate = true
-    end
-end
-
--- Fake Dagger (animacao local: precisa de ID de animacao informado por voce)
-local function fakeDagger()
-    local now = os.clock()
-    if now < cd.dag then return end
-    local ch = lp.Character
-    local root, hum = rootOf(ch), ch and ch:FindFirstChildOfClass("Humanoid")
-    if not root or not hum then return end
-    cd.dag = now + cfg.dag_cd
-    if cfg.dag_face then
-        local look = WS.CurrentCamera.CFrame.LookVector
-        root.CFrame = CFrame.new(root.Position, root.Position + Vector3.new(look.X, 0, look.Z))
-    end
-    local id = tostring(cfg.dag_anim):gsub("%D", "")
-    if id ~= "" then
-        pcall(function()
-            local an = hum:FindFirstChildOfClass("Animator") or hum
-            local anim = Instance.new("Animation")
-            anim.AnimationId = "rbxassetid://" .. id
-            local tr = an:LoadAnimation(anim)
-            tr:Play()
-            tr:AdjustSpeed(cfg.dag_speed)
-        end)
-    end
-    if cfg.dag_freeze > 0 then
-        root.Anchored = true
-        task.delay(cfg.dag_freeze, function() if root.Parent then root.Anchored = false end end)
-    end
-end
-
 -- =====================================================================
--- ASSISTENCIA: mira, flashlight, gun, tracker, spear
+-- 7) Mira: selecao de alvo a 20 Hz (raycast), movimento a cada frame
+--    (substitui setFov, toolHas, aimRender; adicione pickCached
+--    DEPOIS de pickAngle; troque pickAngle por pickCached("gun", ...)
+--    dentro de forceShootStep)
 -- =====================================================================
-local silentTarget, hooked, hookDead = nil, false, false
-local function ensureHook()
-    if hooked or not (hookmetamethod and newcclosure and checkcaller) then return end
-    hooked = true
-    local mouse = lp:GetMouse()
-    local old
-    old = hookmetamethod(game, "__index", newcclosure(function(self, k)
-        if silentTarget and not hookDead and self == mouse and not checkcaller() then
-            if k == "Hit" then return CFrame.new(silentTarget.Position) end
-            if k == "Target" then return silentTarget end
-        end
-        return old(self, k)
-    end))
-end
+local GUN_W, FL_W = { "gun", "pistol", "revolver", "shoot" }, { "flash", "light" }
 
-local function visibleTo(from, part, char)
-    local rp = RaycastParams.new()
-    rp.FilterType = Enum.RaycastFilterType.Exclude
-    rp.FilterDescendantsInstances = { lp.Character, char }
-    return WS:Raycast(from, part.Position - from, rp) == nil
-end
-local function pickAngle(fov, maxd)
-    local cam = WS.CurrentCamera
-    local best, ba
-    for _, p in ipairs(Players:GetPlayers()) do
-        if p ~= lp and p.Character and isKiller(p) ~= S.meKiller then
-            local hum = p.Character:FindFirstChildOfClass("Humanoid")
-            local part = p.Character:FindFirstChild("Head") or rootOf(p.Character)
-            if part and hum and hum.Health > 0 then
-                local v = part.Position - cam.CFrame.Position
-                if v.Magnitude <= maxd then
-                    local ang = math.deg(math.acos(math.clamp(cam.CFrame.LookVector:Dot(v.Unit), -1, 1)))
-                    if ang <= fov / 2 and (not ba or ang < ba) and visibleTo(cam.CFrame.Position, part, p.Character) then
-                        best, ba = part, ang
-                    end
-                end
-            end
+local lastFov = {}
+local function setFov(f, deg, show)
+    show = show and true or false
+    if f.Visible ~= show then f.Visible = show end
+    if show then
+        local px = math.floor(fovPx(deg)) * 2
+        if lastFov[f] ~= px then
+            lastFov[f] = px
+            f.Size = UDim2.fromOffset(px, px)
         end
     end
-    return best
 end
+
 local function toolHas(words)
     local t = lp.Character and lp.Character:FindFirstChildOfClass("Tool")
     return t and has(t.Name, words)
 end
-local function aimAt(pos, smooth)
-    local cam = WS.CurrentCamera
-    cam.CFrame = cam.CFrame:Lerp(CFrame.lookAt(cam.CFrame.Position, pos), math.clamp(smooth, 0.02, 1))
+
+local pickCache = {}
+local function pickCached(id, fov, maxd)
+    local now = os.clock()
+    local c = pickCache[id]
+    if not c or now - c.t > 0.05 then
+        c = c or {}
+        c.t, c.part = now, pickAngle(fov, maxd)
+        pickCache[id] = c
+    end
+    return c.part
 end
 
--- Spear predictor
-local spears = {}
-local spearDots, headDots, landPart, landGui, landLbl, landSphere = {}, {}, nil, nil, nil, nil
-local function trackSpear(i)
-    if (i:IsA("BasePart") or i:IsA("Model")) and has(i.Name, { "spear" }) then
-        local p = partOf(i)
-        if p then spears[i] = p end
-    end
-end
-track(WS.DescendantAdded:Connect(function(i) if cfg.spear_on then trackSpear(i) end end))
-track(WS.DescendantRemoving:Connect(function(i) spears[i] = nil end))
-local function dot(i)
-    local d = spearDots[i]
-    if not d then
-        d = mk("SphereHandleAdornment", { Adornee = WS.Terrain, AlwaysOnTop = true, ZIndex = 1, Visible = false }, folder)
-        spearDots[i] = d
-    end
-    return d
-end
-local function predictSpear(part)
-    local v = part.AssemblyLinearVelocity
-    if v.Magnitude < 5 then return end
-    local g = cfg.spear_grav and Vector3.new(0, -WS.Gravity, 0) or Vector3.zero
-    local rp = RaycastParams.new()
-    rp.FilterType = Enum.RaycastFilterType.Exclude
-    rp.FilterDescendantsInstances = { part.Parent, lp.Character }
-    local p, t, dt = part.Position, 0, 0.06
-    local pts = { p }
-    for _ = 1, 40 do
-        local np = p + v * dt + 0.5 * g * dt * dt
-        local hit = WS:Raycast(p, np - p, rp)
-        t += dt
-        if hit then pts[#pts + 1] = hit.Position return pts, hit.Position, t end
-        v = v + g * dt
-        p = np
-        pts[#pts + 1] = p
-    end
-    return pts, p, t
-end
-local function spearStep()
-    local used = 0
-    local show = cfg.spear_on and (S.meKiller or cfg.spear_enemy)
-    if show then
-        for inst, part in pairs(spears) do
-            if part.Parent and (cfg.spear_tracers or cfg.spear_land) then
-                local pts, land, t = predictSpear(part)
-                if pts then
-                    if cfg.spear_tracers then
-                        for _, pt in ipairs(pts) do
-                            used += 1
-                            local d = dot(used)
-                            d.Radius = cfg.spear_vis == "Pontos" and 0.15 or 0.35
-                            d.Color3 = cfg.spear_tcol
-                            d.CFrame = CFrame.new(pt)
-                            d.Visible = true
-                        end
-                    end
-                    if cfg.spear_land and land then
-                        if not landSphere then
-                            landSphere = mk("SphereHandleAdornment", { Adornee = WS.Terrain, AlwaysOnTop = true, ZIndex = 1, Radius = 1.2, Transparency = 0.3 }, folder)
-                            landPart = mk("Part", { Anchored = true, CanCollide = false, Transparency = 1, Size = Vector3.one }, WS.CurrentCamera)
-                            landGui = mk("BillboardGui", { Adornee = landPart, Size = UDim2.fromOffset(120, 20), AlwaysOnTop = true, StudsOffset = Vector3.new(0, 2, 0) }, folder)
-                            landLbl = mk("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, TextStrokeTransparency = 0, Font = Enum.Font.GothamBold, TextSize = 12 }, landGui)
-                        end
-                        landSphere.CFrame = CFrame.new(land)
-                        landSphere.Color3 = cfg.spear_lcol
-                        landSphere.Visible = true
-                        landPart.CFrame = CFrame.new(land)
-                        landLbl.TextColor3 = cfg.spear_lcol
-                        local root = rootOf(lp.Character)
-                        landLbl.Text = cfg.spear_dist and root and string.format("%dm | %.1fs", (land - root.Position).Magnitude, t) or ""
-                        landGui.Enabled = true
-                    end
-                end
-            end
-        end
-    end
-    for i, d in pairs(spearDots) do if i > used then d.Visible = false end end
-    if landSphere and (not show or used == 0) then landSphere.Visible = false landGui.Enabled = false end
-    -- pontos nas cabecas dos alvos
-    local want = {}
-    if show and cfg.spear_dots then
-        for _, p in ipairs(Players:GetPlayers()) do
-            if p ~= lp and p.Character and isKiller(p) ~= S.meKiller then
-                local h = p.Character:FindFirstChild("Head")
-                if h then want[p] = h end
-            end
-        end
-    end
-    for p, ad in pairs(headDots) do if not want[p] then ad:Destroy() headDots[p] = nil end end
-    for p, h in pairs(want) do
-        local ad = headDots[p]
-        if not ad then ad = mk("SphereHandleAdornment", { AlwaysOnTop = true, ZIndex = 1, Radius = 0.5, Transparency = 0.2 }, folder) headDots[p] = ad end
-        ad.Adornee, ad.Color3 = h, cfg.spear_lcol
-    end
-end
-
-local lockPlr
-local function spearAimStep()
-    if not (cfg.spear_on and cfg.spear_aim and S.meKiller) then return end
-    local cam = WS.CurrentCamera
-    local center = cam.ViewportSize / 2
-    local radius = fovPx(cfg.spear_fov)
-    local best, bd
-    for _, p in ipairs(Players:GetPlayers()) do
-        if p ~= lp and p.Character and not isKiller(p) then
-            local part = p.Character:FindFirstChild(cfg.spear_part) or rootOf(p.Character)
-            local hum = p.Character:FindFirstChildOfClass("Humanoid")
-            if part and hum and hum.Health > 0 then
-                local sp, on = cam:WorldToViewportPoint(part.Position)
-                local d = (Vector2.new(sp.X, sp.Y) - center).Magnitude
-                if on and (d <= radius or (cfg.spear_lock and lockPlr == p)) and (not bd or d < bd) then best, bd = p, d end
-            end
-        end
-    end
-    if cfg.spear_lock then
-        if lockPlr and lockPlr.Character and lockPlr.Character:FindFirstChild(cfg.spear_part) then best = lockPlr else lockPlr = best end
-    else
-        lockPlr = nil
-    end
-    if not best then return end
-    local part = best.Character:FindFirstChild(cfg.spear_part) or rootOf(best.Character)
-    local dist = (part.Position - cam.CFrame.Position).Magnitude
-    local t = dist / math.max(cfg.spear_speed, 1)
-    local pos = part.Position + part.AssemblyLinearVelocity * t
-    if cfg.spear_grav then pos += Vector3.new(0, 0.5 * WS.Gravity * t * t, 0) end
-    aimAt(pos, cfg.spear_smooth)
+local function tryAim(id, on, fov, dist, smooth, silent)
+    if not on then return false end
+    local t = pickCached(id, fov, dist)
+    if not (t and t.Parent) then return false end
+    if silent then silentTarget = t else aimAt(t.Position, smooth) end
+    return true
 end
 
 local function aimRender()
     local cam = WS.CurrentCamera
-    if cfg.fov_on then cam.FieldOfView = cfg.fov end
+    if cfg.fov_on and cam.FieldOfView ~= cfg.fov then cam.FieldOfView = cfg.fov end
     silentTarget = nil
-    local aimed = false
-    local gunOn = cfg.gun_on and toolHas({ "gun", "pistol", "revolver", "shoot" })
-    local flOn = cfg.flash_on and toolHas({ "flash", "light" })
+    local gunOn = cfg.gun_on and toolHas(GUN_W)
+    local flOn = cfg.flash_on and toolHas(FL_W)
     setFov(fcGun, cfg.gun_fov, cfg.gun_on and cfg.gun_vis)
     setFov(fcFlash, cfg.flash_fov, cfg.flash_on and cfg.flash_vis)
     setFov(fcSpear, cfg.spear_fov, cfg.spear_on and cfg.spear_aim and cfg.spear_showfov)
-    for _, pr in ipairs({
-        { gunOn, cfg.gun_fov, cfg.gun_dist, cfg.gun_smooth, cfg.gun_silent },
-        { flOn, cfg.flash_fov, cfg.flash_dist, cfg.flash_smooth, cfg.flash_silent },
-    }) do
-        if pr[1] and not aimed then
-            local t = pickAngle(pr[2], pr[3])
-            if t then
-                aimed = true
-                if pr[5] then silentTarget = t else aimAt(t.Position, pr[4]) end
-            end
-        end
-    end
-    if not aimed then spearAimStep() end
-end
-
--- Killer Abilities Tracker (HUD)
-local trkFrame = mk("Frame", { Size = UDim2.fromOffset(190, 0), AutomaticSize = Enum.AutomaticSize.Y, Position = UDim2.new(0, 10, 0, 40), BackgroundColor3 = Color3.fromRGB(10, 10, 14), BackgroundTransparency = 0.25, Visible = false }, gui)
-corner(trkFrame, 6)
-mk("UIStroke", { Color = Color3.fromRGB(38, 32, 56), Thickness = 1 }, trkFrame)
-mk("UIPadding", { PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5), PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }, trkFrame)
-mk("UIListLayout", { Padding = UDim.new(0, 3) }, trkFrame)
-local trkMax, trkRows = {}, {}
-local function trackerStep()
-    local show = cfg.trk_on and cfg.trk_hud and S.killer and S.killer.Character
-    trkFrame.Visible = show and true or false
-    if not show then return end
-    local items = {}
-    for _, inst in ipairs({ S.killer, S.killer.Character }) do
-        for k, v in pairs(inst:GetAttributes()) do
-            if has(k, W.abil) and type(v) == "number" then items[#items + 1] = { k, v } end
-        end
-    end
-    if cfg.trk_ind then
-        for _, n in ipairs(animNames(S.killer.Character)) do
-            if has(n, ATTACK_WORDS) or has(n, W.abil) then items[#items + 1] = { "anim: " .. n, nil } end
-        end
-    end
-    table.sort(items, function(a, b) return a[1] < b[1] end)
-    for i = 1, math.max(#items, #trkRows) do
-        local it, row = items[i], trkRows[i]
-        if it and not row then
-            row = mk("TextLabel", { Size = UDim2.new(1, 0, 0, 14), BackgroundTransparency = 1, TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.Gotham, TextSize = 11, TextColor3 = Color3.fromRGB(215, 205, 240), LayoutOrder = i }, trkFrame)
-            local bar = mk("Frame", { Size = UDim2.new(0, 0, 0, 2), Position = UDim2.new(0, 0, 1, -2), BackgroundColor3 = P, BorderSizePixel = 0 }, row)
-            row.Name = "r" .. i
-            trkRows[i] = row
-        end
-        if row then
-            row.Visible = it ~= nil
-            if it then
-                local v = it[2]
-                row.Text = v and string.format("%s: %.1f", it[1], v) or it[1]
-                local bar = row:FindFirstChildOfClass("Frame")
-                if v and cfg.trk_style == "Barras" then
-                    trkMax[it[1]] = math.max(trkMax[it[1]] or 0, v, 0.01)
-                    bar.Size = UDim2.new(math.clamp(v / trkMax[it[1]], 0, 1), 0, 0, 2)
-                    bar.Visible = true
-                else
-                    bar.Visible = false
-                end
-            end
-        end
-    end
+    if tryAim("gun", gunOn, cfg.gun_fov, cfg.gun_dist, cfg.gun_smooth, cfg.gun_silent) then return end
+    if tryAim("flash", flOn, cfg.flash_fov, cfg.flash_dist, cfg.flash_smooth, cfg.flash_silent) then return end
+    spearAimStep()
 end
 
 -- =====================================================================
--- EXPLOITS / SPEED
+-- 8) Hand chams: so escreve quando o valor mudou
+--    (dentro de chamStep, no loop de Material, troque o corpo por:)
 -- =====================================================================
-local boostEnd, qrEnd, lastHealth = 0, 0, nil
-local ws = { game = nil, set = nil }
-local function applySpeed(hum, mult)
-    if mult == 1 and not ws.set then return end
-    if hum.WalkSpeed ~= ws.set then ws.game = hum.WalkSpeed end
-    hum.WalkSpeed = ws.game * mult
-    ws.set = (mult ~= 1) and hum.WalkSpeed or nil
-end
-local function hasPerk(word)
-    for _, inst in ipairs({ lp, lp.Character }) do
-        for k, v in pairs(inst:GetAttributes()) do
-            if has(k, W.perk) and (has(k, { word }) or (type(v) == "string" and has(v, { word }))) then return true end
-        end
-        for _, c in ipairs(inst:GetDescendants()) do
-            if has(c.Name, { word }) and (c:IsA("ValueBase") or c:IsA("Folder")) then return true end
-        end
-    end
-    return false
-end
-
-local flyBV
-local function flyStep(root, hum)
-    if cfg.fly_on and root and hum then
-        if not flyBV or not flyBV.Parent then
-            flyBV = mk("BodyVelocity", { MaxForce = Vector3.new(1e6, 1e6, 1e6), Velocity = Vector3.zero }, root)
-        end
-        local cam = WS.CurrentCamera
-        local rel = cam.CFrame:VectorToObjectSpace(hum.MoveDirection)
-        local vel = cam.CFrame.RightVector * rel.X + cam.CFrame.LookVector * -rel.Z
-        if hum.Jump then vel += Vector3.new(0, 1, 0) end
-        flyBV.Velocity = vel.Magnitude > 0.05 and vel.Unit * cfg.fly_speed or Vector3.zero
-    elseif flyBV then
-        flyBV:Destroy()
-        flyBV = nil
+--[[
+for _, p in ipairs(t:IsA("BasePart") and { t } or t:GetDescendants()) do
+    if p:IsA("BasePart") then
+        if not chamOrig[p] then chamOrig[p] = { p.Material, p.Color, p.Transparency } end
+        if p.Material ~= Enum.Material.ForceField then p.Material = Enum.Material.ForceField end
+        if p.Color ~= cfg.hc_col then p.Color = cfg.hc_col end
+        if p.Transparency ~= cfg.hc_tr then p.Transparency = cfg.hc_tr end
     end
 end
-
-local vaultSeen = setmetatable({}, { __mode = "k" })
-local function vaultStep(root, hum)
-    local an = hum and hum:FindFirstChildOfClass("Animator")
-    if not an then return end
-    for _, t in ipairs(an:GetPlayingAnimationTracks()) do
-        if not vaultSeen[t] and has(t.Name, { "vault", "mantle", "climb" }) then
-            vaultSeen[t] = true
-            local isMed = has(t.Name, { "medium" })
-            local win = nearestMarker("window", root.Position, 10)
-            local pal = nearestMarker("pallet", root.Position, 10)
-            local okKind = (win and cfg.vault_win) or (pal and cfg.vault_pal) or (not win and not pal)
-            if okKind and (cfg.vault_medium or not isMed) then
-                t:AdjustSpeed(cfg.vault_mult)
-                local target = win or pal
-                if cfg.vault_snap and target then
-                    local d = Vector3.new(target.part.Position.X - root.Position.X, 0, target.part.Position.Z - root.Position.Z)
-                    if d.Magnitude > 0.1 then root.CFrame = root.CFrame + d.Unit * 4 end
-                end
-            end
-        end
-    end
-end
-
-local function speedStep(root, hum, kd, now)
-    if not hum then return end
-    local mult = 1
-    if cfg.boost_on and now < boostEnd then mult *= cfg.boost_mult end
-    if cfg.cs_on then mult *= cfg.cs_mult end
-    local inRad = cfg.as_on and kd and kd <= cfg.as_radius
-    if inRad then mult *= cfg.as_mult end
-    cAura.set(cfg.as_on and root or nil, cfg.as_radius, cfg.as_style, cfg.as_col, cfg.as_circle, -2.9)
-    if cfg.qr_on then
-        if lastHealth and hum.Health < lastHealth - 0.5 and (not cfg.qr_auto or hasPerk("quick")) then qrEnd = now + cfg.qr_dur end
-        lastHealth = hum.Health
-        if now < qrEnd then mult *= 1 + cfg.qr_pct / 100 end
-    end
-    applySpeed(hum, mult)
-end
-
-local function nearestPalletFpd()
-    local root = rootOf(lp.Character)
-    if not root then return end
-    local m = nearestMarker("pallet", root.Position, cfg.fpd_range, palletAvail)
-    if not m then return end
-    firePrompt(m)
-    if cfg.fpd_tp then
-        local v = Vector3.new(m.part.Position.X - root.Position.X, 0, m.part.Position.Z - root.Position.Z)
-        if v.Magnitude > 0.1 then
-            local t = m.part.Position + v.Unit * 4
-            root.CFrame = CFrame.new(t.X, root.Position.Y, t.Z)
-        end
-    end
-end
-local function clickTp()
-    local root = rootOf(lp.Character)
-    if not root then return end
-    local hit = lp:GetMouse().Hit
-    if hit then root.CFrame = CFrame.new(hit.Position + Vector3.new(0, cfg.ctp_h, 0)) end
-end
-local lastShot = 0
-local function forceShootStep(now)
-    if not cfg.shoot_force or now - lastShot < 0.3 then return end
-    local tool = lp.Character and lp.Character:FindFirstChildOfClass("Tool")
-    if not tool or not has(tool.Name, { "gun", "pistol", "revolver", "shoot" }) then return end
-    if pickAngle(cfg.gun_fov, cfg.gun_dist) then
-        lastShot = now
-        pcall(function() tool:Activate() end)
-    end
-end
+]]
 
 -- =====================================================================
--- PLACE (auras, chams, graficos, HUD)
+-- DICAS EXTRAS
+-- * Deixe desligado o que nao usa: cada toggle ligado roda por frame.
+-- * "Low Graphics" e "Remove Shadows" ajudam bastante no mobile.
+-- * Eyes of Heaven: reduza Max Distance (200 -> 120).
 -- =====================================================================
-local function cycleMode(m) return m end
-local eohTick = 0
-local function eohStep()
-    local cam = WS.CurrentCamera
-    local list = {}
-    for _, m in pairs(markers) do
-        local mode
-        if m.kind == "gen" then mode = cfg.eoh_gmode elseif m.kind == "pallet" then mode = cfg.eoh_pmode elseif m.kind == "window" then mode = cfg.eoh_wmode end
-        local on = cfg.eoh_on and S.match and mode and mode ~= "Off" and m.part.Parent
-        local d = on and (m.part.Position - cam.CFrame.Position).Magnitude
-        if on and d <= cfg.eoh_dist then list[#list + 1] = { m, d, mode }
-        else
-            if m.hl then m.hl.Enabled = false end
-            if m.gui then m.gui.Enabled = false end
-        end
-    end
-    table.sort(list, function(a, b) return a[2] < b[2] end)
-    for i, e in ipairs(list) do
-        local m, d, mode = e[1], e[2], e[3]
-        local c = m.kind == "gen" and cfg.eoh_gcol or (m.kind == "pallet" and cfg.eoh_pcol or cfg.eoh_wcol)
-        local wantHl = (mode == "Highlight" or mode == "Both") and i <= 28
-        if wantHl then
-            if not m.hl then m.hl = mk("Highlight", { FillTransparency = 0.65, DepthMode = Enum.HighlightDepthMode.AlwaysOnTop }, folder) end
-            m.hl.Adornee, m.hl.FillColor, m.hl.OutlineColor, m.hl.Enabled = m.inst, c, c, true
-        elseif m.hl then m.hl.Enabled = false end
-        if mode == "Name" or mode == "Both" then
-            if not m.gui then
-                m.gui = mk("BillboardGui", { Adornee = m.part, Size = UDim2.fromOffset(110, 18), AlwaysOnTop = true }, folder)
-                m.lbl = mk("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, TextStrokeTransparency = 0, Font = Enum.Font.GothamBold, TextSize = 11 }, m.gui)
-            end
-            m.gui.Enabled = true
-            m.lbl.TextColor3 = c
-            m.lbl.Text = string.format("%s %dm", m.kind == "gen" and "Gerador" or (m.kind == "pallet" and "Pallet" or "Janela"), d)
-        elseif m.gui then m.gui.Enabled = false end
-    end
-end
-
--- Hand chams
-local chamOrig, chamHl = {}, nil
-local function chamTargets()
-    local out = {}
-    for _, c in ipairs(WS.CurrentCamera:GetChildren()) do
-        if c:IsA("Model") and not Players:GetPlayerFromCharacter(c) then out[#out + 1] = c end
-    end
-    if #out == 0 and lp.Character then
-        for _, p in ipairs(lp.Character:GetChildren()) do
-            if p:IsA("BasePart") and has(p.Name, { "arm", "hand" }) then out[#out + 1] = p end
-        end
-    end
-    return out
-end
-local function restoreChams()
-    for p, o in pairs(chamOrig) do pcall(function() p.Material, p.Color, p.Transparency = o[1], o[2], o[3] end) end
-    chamOrig = {}
-    if chamHl then chamHl:Destroy() chamHl = nil end
-end
-local function chamStep()
-    if not cfg.hc_on then if next(chamOrig) or chamHl then restoreChams() end return end
-    local tg = chamTargets()
-    if cfg.hc_mode ~= "Material" then
-        if not chamHl then chamHl = mk("Highlight", { DepthMode = Enum.HighlightDepthMode.AlwaysOnTop }, folder) end
-        chamHl.Adornee = tg[1]
-        chamHl.FillColor, chamHl.OutlineColor, chamHl.FillTransparency = cfg.hc_col, cfg.hc_out, cfg.hc_tr
-    elseif chamHl then chamHl:Destroy() chamHl = nil end
-    if cfg.hc_mode ~= "Highlight" then
-        for _, t in ipairs(tg) do
-            for _, p in ipairs(t:IsA("BasePart") and { t } or t:GetDescendants()) do
-                if p:IsA("BasePart") then
-                    if not chamOrig[p] then chamOrig[p] = { p.Material, p.Color, p.Transparency } end
-                    p.Material, p.Color, p.Transparency = Enum.Material.ForceField, cfg.hc_col, cfg.hc_tr
-                end
-            end
-        end
-    end
-end
-
--- Auras do jogo + killer aura changer
-local hlOrig, bloodOrig, leverHl, killerHl = {}, {}, {}, nil
-local function classifyHl(h)
-    local a = h.Adornee or h.Parent
-    if not a then return nil end
-    for _, p in ipairs(Players:GetPlayers()) do
-        if p.Character and (a == p.Character or a:IsDescendantOf(p.Character)) then return isKiller(p) and "killer" or "surv" end
-    end
-    local cur = a
-    while cur and cur ~= WS do
-        if has(cur.Name, KINDS.gen) then return "gen" end
-        if has(cur.Name, { "hook", "spike" }) then return "hook" end
-        cur = cur.Parent
-    end
-end
-local function restoreAuras()
-    for h, o in pairs(hlOrig) do pcall(function() h.FillColor, h.OutlineColor = o[1], o[2] end) end
-    hlOrig = {}
-    for p, c in pairs(bloodOrig) do pcall(function() p.Color = c end) end
-    bloodOrig = {}
-    for _, h in pairs(leverHl) do h:Destroy() end
-    leverHl = {}
-end
-local auraTick = 0
-local function auraStep()
-    if not cfg.oa_on then if next(hlOrig) or next(bloodOrig) or next(leverHl) then restoreAuras() end return end
-    for _, d in ipairs(WS:GetDescendants()) do
-        if d:IsA("Highlight") and d.Parent ~= folder then
-            local k = classifyHl(d)
-            local c = (k == "surv" and cfg.oa_surv) or (k == "gen" and cfg.oa_gen) or (k == "hook" and cfg.oa_hook)
-            if c then
-                if not hlOrig[d] then hlOrig[d] = { d.FillColor, d.OutlineColor } end
-                d.FillColor, d.OutlineColor = c, c
-            end
-        elseif d:IsA("BasePart") and has(d.Name, { "blood" }) then
-            if not bloodOrig[d] then bloodOrig[d] = d.Color end
-            d.Color = cfg.oa_blood
-        end
-    end
-    for _, m in pairs(markers) do
-        if m.kind == "lever" and cfg.oa_lever and not leverHl[m] then
-            leverHl[m] = mk("Highlight", { Adornee = m.inst, FillColor = P, OutlineColor = P, FillTransparency = 0.6, DepthMode = Enum.HighlightDepthMode.AlwaysOnTop }, folder)
-        elseif leverHl[m] and not cfg.oa_lever then leverHl[m]:Destroy() leverHl[m] = nil end
-    end
-end
-local function killerAuraStep(now)
-    local ch = cfg.ka_on and S.killer and S.killer.Character
-    if not ch then if killerHl then killerHl.Enabled = false end return end
-    if not killerHl then killerHl = mk("Highlight", { DepthMode = Enum.HighlightDepthMode.AlwaysOnTop }, folder) end
-    local c = cfg.ka_rainbow and Color3.fromHSV((now * cfg.ka_speed * 0.2) % 1, 1, 1) or cfg.ka_col
-    killerHl.Adornee, killerHl.Enabled, killerHl.FillColor, killerHl.OutlineColor = ch, true, c, c
-    killerHl.FillTransparency = cfg.ka_style == "Outline" and 1 or 0.55
-    killerHl.OutlineTransparency = cfg.ka_style == "Fill" and 1 or 0
-end
-
--- Graficos
-local gfxOrig, shadowOrig, gfxOn, shadowOn = {}, {}, false, false
-local function gfxApply(on)
-    if on == gfxOn then return end
-    gfxOn = on
-    if on then
-        pcall(function() gfxOrig.q = settings().Rendering.QualityLevel settings().Rendering.QualityLevel = Enum.QualityLevel.Level01 end)
-        gfxOrig.shadows = Lighting.GlobalShadows
-        Lighting.GlobalShadows = false
-        gfxOrig.fx = {}
-        task.spawn(function()
-            local n = 0
-            for _, d in ipairs(WS:GetDescendants()) do
-                if d:IsA("ParticleEmitter") or d:IsA("Smoke") or d:IsA("Fire") or d:IsA("Sparkles") or d:IsA("Trail") or d:IsA("Beam") then
-                    gfxOrig.fx[d] = d.Enabled
-                    d.Enabled = false
-                end
-                n += 1
-                if n % 400 == 0 then task.wait() end
-            end
-        end)
-        for _, d in ipairs(Lighting:GetChildren()) do
-            if d:IsA("BloomEffect") or d:IsA("BlurEffect") or d:IsA("SunRaysEffect") or d:IsA("DepthOfFieldEffect") then
-                gfxOrig.fx[d] = d.Enabled
-                d.Enabled = false
-            end
-        end
-    else
-        pcall(function() if gfxOrig.q then settings().Rendering.QualityLevel = gfxOrig.q end end)
-        if gfxOrig.shadows ~= nil then Lighting.GlobalShadows = gfxOrig.shadows end
-        for d, v in pairs(gfxOrig.fx or {}) do pcall(function() d.Enabled = v end) end
-        gfxOrig = {}
-    end
-end
-local function shadowApply(on)
-    if on == shadowOn then return end
-    shadowOn = on
-    task.spawn(function()
-        local n = 0
-        if on then
-            for _, d in ipairs(WS:GetDescendants()) do
-                if d:IsA("BasePart") then shadowOrig[d] = d.CastShadow d.CastShadow = false end
-                n += 1
-                if n % 500 == 0 then task.wait() end
-            end
-        else
-            for d, v in pairs(shadowOrig) do pcall(function() d.CastShadow = v end) n += 1 if n % 500 == 0 then task.wait() end end
-            shadowOrig = {}
-        end
-    end)
-end
-
--- DBD HUD
-local hudFrame = mk("Frame", { AnchorPoint = Vector2.new(0, 0.5), Size = UDim2.fromOffset(150, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Visible = false }, gui)
-local hudScale = mk("UIScale", {}, hudFrame)
-mk("UIListLayout", { Padding = UDim.new(0, 4) }, hudFrame)
-local hudRows = {}
-local STATE_PT = { ok = "saudavel", hurt = "ferido", down = "caido", hook = "preso", none = "-" }
-local STATE_C = { ok = Color3.fromRGB(80, 255, 120), hurt = Color3.fromRGB(255, 130, 40), down = Color3.fromRGB(255, 60, 60), hook = P, none = Color3.fromRGB(90, 90, 100) }
-local function dbdHudStep()
-    hudFrame.Visible = cfg.hud_dbd and true or false
-    if not cfg.hud_dbd then return end
-    hudScale.Scale = cfg.hud_scale
-    hudFrame.Position = UDim2.new(0, 12, cfg.hud_y, 0)
-    local list = {}
-    for _, p in ipairs(Players:GetPlayers()) do if not isKiller(p) then list[#list + 1] = p end end
-    for i = 1, math.max(#list, #hudRows) do
-        local p, row = list[i], hudRows[i]
-        if p and not row then
-            row = mk("TextLabel", { Size = UDim2.new(1, 0, 0, 24), BackgroundColor3 = Color3.fromRGB(10, 10, 14), BackgroundTransparency = 0.2, BorderSizePixel = 0, TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold, TextSize = 11, LayoutOrder = i }, hudFrame)
-            corner(row, 4)
-            mk("UIPadding", { PaddingLeft = UDim.new(0, 12) }, row)
-            mk("Frame", { Size = UDim2.new(0, 3, 1, 0), BorderSizePixel = 0, Name = "bar" }, row)
-            hudRows[i] = row
-        end
-        if row then
-            row.Visible = p ~= nil
-            if p then
-                local st = S.state[p] or "none"
-                row.Text = p.DisplayName .. "  " .. STATE_PT[st]
-                row.TextColor3 = Color3.new(1, 1, 1)
-                row.bar.BackgroundColor3 = STATE_C[st]
-            end
-        end
-    end
-end
-local function hideHealth(on)
-    pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, not on) end)
-end
-
--- =====================================================================
--- WORLD
--- =====================================================================
-local lightOrig, sky, skyOrig, fovOrig = nil, nil, nil, WS.CurrentCamera.FieldOfView
-local LP = { "Ambient", "OutdoorAmbient", "ColorShift_Top", "ColorShift_Bottom", "Brightness", "ExposureCompensation", "ClockTime", "GlobalShadows", "FogColor", "FogStart", "FogEnd" }
-local function captureLight()
-    if lightOrig then return end
-    lightOrig = {}
-    for _, k in ipairs(LP) do lightOrig[k] = Lighting[k] end
-end
-local SKY_FACES = { "SkyboxBk", "SkyboxDn", "SkyboxFt", "SkyboxLf", "SkyboxRt", "SkyboxUp" }
-local SKY_DEFAULT = { "bk", "dn", "ft", "lf", "rt", "up" }
-local function worldStep()
-    local any = cfg.amb_on or cfg.fullbright or cfg.time_on or cfg.fog_on or cfg.sky_on or (cfg.shadows == false)
-    if not any and not lightOrig then return end
-    captureLight()
-    local function set(k, v) if Lighting[k] ~= v then Lighting[k] = v end end
-    local function pick(on, k, v) if on then set(k, v) elseif lightOrig then set(k, lightOrig[k]) end end
-    if cfg.fullbright then
-        set("Ambient", Color3.new(1, 1, 1)) set("OutdoorAmbient", Color3.new(1, 1, 1)) set("Brightness", 2)
-    else
-        pick(cfg.amb_on, "Ambient", cfg.amb_col) pick(cfg.amb_on, "OutdoorAmbient", cfg.out_col)
-        pick(cfg.amb_on, "Brightness", cfg.brightness)
-    end
-    pick(cfg.amb_on, "ColorShift_Top", cfg.cst_col) pick(cfg.amb_on, "ColorShift_Bottom", cfg.csb_col)
-    pick(cfg.amb_on, "ExposureCompensation", cfg.exposure)
-    pick(cfg.time_on, "ClockTime", cfg.clock)
-    set("GlobalShadows", cfg.shadows and (lightOrig.GlobalShadows) or false)
-    if cfg.fog_on then set("FogColor", cfg.fog_col) set("FogStart", cfg.fog_start) set("FogEnd", cfg.fog_end)
-    elseif lightOrig then set("FogColor", lightOrig.FogColor) set("FogStart", lightOrig.FogStart) set("FogEnd", lightOrig.FogEnd) end
-    -- skybox
-    sky = sky or Lighting:FindFirstChildOfClass("Sky")
-    if cfg.sky_on then
-        if not sky then sky = mk("Sky", {}, Lighting) end
-        if not skyOrig then
-            skyOrig = {}
-            for _, f in ipairs(SKY_FACES) do skyOrig[f] = sky[f] end
-            skyOrig.cel = sky.CelestialBodiesShown
-        end
-        local id = tostring(cfg.sky_custom):gsub("%D", "")
-        for i, f in ipairs(SKY_FACES) do
-            local v
-            if cfg.sky_preset == "Padrao" then v = "rbxasset://textures/sky/sky512_" .. SKY_DEFAULT[i] .. ".tex"
-            elseif cfg.sky_preset == "Vazio" then v = ""
-            else v = id ~= "" and ("rbxassetid://" .. id) or sky[f] end
-            if sky[f] ~= v then sky[f] = v end
-        end
-        sky.CelestialBodiesShown = cfg.sky_celestial
-    elseif skyOrig and sky then
-        for _, f in ipairs(SKY_FACES) do sky[f] = skyOrig[f] end
-        sky.CelestialBodiesShown = skyOrig.cel
-        skyOrig = nil
-    end
-end
-
--- Smooth camera
-local smLook, lastMove, lastCamLook = nil, 0, nil
-local function smoothCam(dt, now)
-    local cam = WS.CurrentCamera
-    if not cfg.smooth_on then smLook = nil return end
-    local target = cam.CFrame.LookVector
-    smLook = smLook or target
-    local ang = math.deg(math.acos(math.clamp(smLook:Dot(target), -1, 1)))
-    if ang > cfg.dead then lastMove = now end
-    local idle = now - lastMove > cfg.idle
-    if ang > cfg.dead or idle then
-        local a = idle and 1 - math.exp(-cfg.lag * 2 * dt) or 1 - math.exp(-cfg.lag * dt)
-        smLook = smLook:Lerp(target, a).Unit
-    end
-    cam.CFrame = CFrame.lookAt(cam.CFrame.Position, cam.CFrame.Position + smLook)
-end
-
--- =====================================================================
--- LOOPS
--- =====================================================================
-local acc, tick5 = 0, 0
-local function detect()
-    S.killer = nil
-    S.meKiller = isKiller(lp)
-    for _, p in ipairs(Players:GetPlayers()) do
-        if p ~= lp and isKiller(p) and p.Character then S.killer = p break end
-    end
-    S.match = S.killer ~= nil or S.meKiller
-    for _, p in ipairs(Players:GetPlayers()) do
-        S.state[p] = (not isKiller(p)) and survivorState(p) or nil
-    end
-    local ch = S.killer and S.killer.Character
-    S.stunned = ch and (flagged(ch, W.stun)) or false
-end
-track(Players.PlayerRemoving:Connect(function(p) S.state[p] = nil if headDots[p] then headDots[p]:Destroy() headDots[p] = nil end end))
-
-track(RunService.Heartbeat:Connect(function(dt)
-    local now = os.clock()
-    local ch = lp.Character
-    local root = rootOf(ch)
-    local hum = ch and ch:FindFirstChildOfClass("Humanoid")
-    local kr = S.killer and rootOf(S.killer.Character)
-    local kd = (kr and root) and (kr.Position - root.Position).Magnitude or nil
-    if root then
-        safe("parry", parryStep, root, kr, kd, now)
-        safe("crouch", crouchStep, root, kr, kd)
-        safe("pallet", palletStep, root, kr, kd, now)
-        if cfg.moon_on or (hum and hum.AutoRotate == false) then safe("moon", moonStep, root, hum, now) end
-        safe("speed", speedStep, root, hum, kd, now)
-        safe("fly", flyStep, root, hum)
-        if cfg.vault_on then safe("vault", vaultStep, root, hum) end
-    end
-    safe("skill", skillStep)
-    safe("shoot", forceShootStep, now)
-
-    acc += dt
-    if acc >= 0.1 then
-        acc = 0
-        safe("detect", detect)
-        safe("tracker", trackerStep)
-        safe("killerAura", killerAuraStep, now)
-        safe("dbd", dbdHudStep)
-    end
-    tick5 += dt
-    if tick5 >= 0.25 then
-        tick5 = 0
-        safe("eoh", eohStep)
-        safe("chams", chamStep)
-        safe("spear", spearStep)
-        safe("world", worldStep)
-        safe("gfx", function() gfxApply(cfg.gfx_low) shadowApply(cfg.gfx_shadows) end)
-        auraTick += 1
-        if auraTick % 8 == 0 then safe("auras", auraStep) end
-    end
-end))
-track(RunService.RenderStepped:Connect(function(dt)
-    safe("aim", aimRender)
-    safe("smooth", smoothCam, dt, os.clock())
-end))
-
--- =====================================================================
--- INTERFACE (minimalista, preto e roxo)
--- =====================================================================
-local BG, PANEL = Color3.fromRGB(10, 10, 14), Color3.fromRGB(14, 14, 20)
-local LINE, OFF = Color3.fromRGB(38, 32, 56), Color3.fromRGB(42, 40, 54)
-local TXT, DIM = Color3.fromRGB(225, 220, 240), Color3.fromRGB(120, 114, 140)
-local vp = WS.CurrentCamera.ViewportSize
-local W0, H0 = math.clamp(vp.X * 0.9, 320, 580), math.clamp(vp.Y * 0.85, 230, 350)
-
-local main = mk("Frame", { Size = UDim2.fromOffset(W0, H0), Position = UDim2.new(0.5, -W0 / 2, 0.5, -H0 / 2), BackgroundColor3 = BG, BorderSizePixel = 0, Active = true }, gui)
-corner(main, 8)
-mk("UIStroke", { Color = LINE, Thickness = 1 }, main)
-mk("UIScale", { Scale = math.min(1, vp.X / (W0 + 20), vp.Y / (H0 + 20)) }, main)
-
-local top = mk("Frame", { Size = UDim2.new(1, 0, 0, 34), BackgroundTransparency = 1, Active = true }, main)
-local function logo(parent, size)
-    if LOGO_IMAGE ~= "" then
-        return mk("ImageLabel", { Size = UDim2.fromOffset(size, size), BackgroundTransparency = 1, Image = LOGO_IMAGE, ImageColor3 = P }, parent)
-    end
-    local f = mk("Frame", { Size = UDim2.fromOffset(size, size), BackgroundTransparency = 1 }, parent)
-    corner(f, size)
-    mk("UIStroke", { Color = P, Thickness = 1.5 }, f)
-    mk("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "VD", TextColor3 = P, Font = Enum.Font.GothamBlack, TextSize = size * 0.42 }, f)
-    return f
-end
-local lg = logo(top, 22)
-lg.Position = UDim2.fromOffset(10, 6)
-mk("TextLabel", { Position = UDim2.fromOffset(40, 0), Size = UDim2.new(0, 200, 1, 0), BackgroundTransparency = 1, Text = "VIOLENCE DISTRICT", TextColor3 = TXT, Font = Enum.Font.GothamBold, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left }, top)
-local function topBtn(txt, x)
-    return mk("TextButton", { Size = UDim2.fromOffset(26, 26), Position = UDim2.new(1, x, 0, 4), BackgroundTransparency = 1, Text = txt, TextColor3 = DIM, Font = Enum.Font.GothamBold, TextSize = 16 }, top)
-end
-local minBtn, xBtn = topBtn("-", -58), topBtn("x", -30)
-mk("Frame", { Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, -1), BackgroundColor3 = LINE, BorderSizePixel = 0 }, top)
-
-local side = mk("Frame", { Position = UDim2.new(0, 0, 0, 34), Size = UDim2.new(0, 124, 1, -34), BackgroundColor3 = PANEL, BorderSizePixel = 0 }, main)
-mk("Frame", { Size = UDim2.new(0, 1, 1, 0), Position = UDim2.new(1, -1, 0, 0), BackgroundColor3 = LINE, BorderSizePixel = 0 }, side)
-mk("UIListLayout", { Padding = UDim.new(0, 2) }, side)
-mk("UIPadding", { PaddingTop = UDim.new(0, 8) }, side)
-local content = mk("Frame", { Position = UDim2.new(0, 132, 0, 40), Size = UDim2.new(1, -140, 1, -46), BackgroundTransparency = 1 }, main)
-
-local pages, tabBtns, tabKeys = {}, {}, {}
-local function showTab(name)
-    for n, p in pairs(pages) do p.Visible = (n == name) end
-    for n, b in pairs(tabBtns) do
-        b.lbl.TextColor3 = (n == name) and TXT or DIM
-        b.bar.Visible = (n == name)
-        b.BackgroundTransparency = (n == name) and 0.85 or 1
-    end
-end
-local ord = {}
-local function nxt(pg) ord[pg] = (ord[pg] or 0) + 1 return ord[pg] end
-local function addTab(name, icon)
-    local b = mk("TextButton", { Size = UDim2.new(1, 0, 0, 32), BackgroundColor3 = P, BackgroundTransparency = 1, Text = "", BorderSizePixel = 0 }, side)
-    b.bar = mk("Frame", { Size = UDim2.new(0, 2, 0.6, 0), Position = UDim2.new(0, 0, 0.2, 0), BackgroundColor3 = P, BorderSizePixel = 0, Visible = false }, b)
-    mk("TextLabel", { Size = UDim2.fromOffset(24, 32), Position = UDim2.fromOffset(10, 0), BackgroundTransparency = 1, Text = icon, TextColor3 = P, Font = Enum.Font.GothamBold, TextSize = 13 }, b)
-    b.lbl = mk("TextLabel", { Size = UDim2.new(1, -40, 1, 0), Position = UDim2.fromOffset(36, 0), BackgroundTransparency = 1, Text = name, TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamMedium, TextSize = 12, TextColor3 = DIM }, b)
-    tabBtns[name] = b
-    b.MouseButton1Click:Connect(function() showTab(name) end)
-    local sf = mk("ScrollingFrame", { Name = name, Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 2, ScrollBarImageColor3 = P, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Visible = false }, content)
-    mk("UIListLayout", { Padding = UDim.new(0, 0) }, sf)
-    mk("UIPadding", { PaddingRight = UDim.new(0, 6), PaddingBottom = UDim.new(0, 10) }, sf)
-    pages[name] = sf
-    tabKeys[name] = {}
-    return sf
-end
-
-local activeSlider
-local function row(pg, h)
-    local r = mk("Frame", { Size = UDim2.new(1, 0, 0, h), BackgroundTransparency = 1, LayoutOrder = nxt(pg) }, pg)
-    mk("Frame", { Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, -1), BackgroundColor3 = LINE, BackgroundTransparency = 0.5, BorderSizePixel = 0 }, r)
-    return r
-end
-local function label(r, text, w, h)
-    return mk("TextLabel", { Size = UDim2.new(1, w or -60, 0, h or 30), BackgroundTransparency = 1, Text = text, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = TXT, Font = Enum.Font.Gotham, TextSize = 12, TextTruncate = Enum.TextTruncate.AtEnd }, r)
-end
-local function reg(pg, key) local t = tabKeys[pg.Name] if t then t[#t + 1] = key end end
-
-local B = {}
-function B.sec(pg, text)
-    local r = mk("Frame", { Size = UDim2.new(1, 0, 0, 30), BackgroundTransparency = 1, LayoutOrder = nxt(pg) }, pg)
-    mk("TextLabel", { Size = UDim2.new(1, 0, 1, 0), Position = UDim2.fromOffset(0, 4), BackgroundTransparency = 1, Text = string.upper(text), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = P, Font = Enum.Font.GothamBold, TextSize = 10 }, r)
-    mk("Frame", { Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, -2), BackgroundColor3 = P, BackgroundTransparency = 0.7, BorderSizePixel = 0 }, r)
-end
-function B.toggle(pg, text, key, cb)
-    reg(pg, key)
-    local r = row(pg, 30)
-    label(r, text)
-    local sw = mk("TextButton", { Size = UDim2.fromOffset(34, 16), Position = UDim2.new(1, -34, 0.5, -8), Text = "", AutoButtonColor = false, BorderSizePixel = 0 }, r)
-    corner(sw, 8)
-    local knob = mk("Frame", { Size = UDim2.fromOffset(12, 12), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0 }, sw)
-    corner(knob, 6)
-    local function refresh()
-        local on = cfg[key]
-        sw.BackgroundColor3 = on and P or OFF
-        knob.Position = on and UDim2.fromOffset(20, 2) or UDim2.fromOffset(2, 2)
-    end
-    refresh()
-    refreshers[#refreshers + 1] = refresh
-    sw.MouseButton1Click:Connect(function() cfg[key] = not cfg[key] refresh() if cb then cb(cfg[key]) end end)
-end
-function B.slider(pg, text, key, min, max, stp)
-    reg(pg, key)
-    local r = row(pg, 38)
-    local l = label(r, "", -10, 22)
-    local tr = mk("TextButton", { Size = UDim2.new(1, -4, 0, 4), Position = UDim2.new(0, 0, 0, 26), BackgroundColor3 = OFF, Text = "", AutoButtonColor = false, BorderSizePixel = 0 }, r)
-    corner(tr, 2)
-    local fill = mk("Frame", { BackgroundColor3 = P, BorderSizePixel = 0 }, tr)
-    corner(fill, 2)
-    local function render()
-        fill.Size = UDim2.new(math.clamp((cfg[key] - min) / (max - min), 0, 1), 0, 1, 0)
-        l.Text = text .. "   " .. string.format("%g", cfg[key])
-    end
-    render()
-    refreshers[#refreshers + 1] = render
-    local function setX(x)
-        local a = math.clamp((x - tr.AbsolutePosition.X) / tr.AbsoluteSize.X, 0, 1)
-        cfg[key] = tonumber(string.format("%.3f", math.floor((min + (max - min) * a) / stp + 0.5) * stp))
-        render()
-    end
-    tr.InputBegan:Connect(function(i)
-        if i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseButton1 then
-            activeSlider = setX
-            for _, p in pairs(pages) do p.ScrollingEnabled = false end
-            setX(i.Position.X)
-        end
-    end)
-end
-function B.cycle(pg, text, key, opts)
-    reg(pg, key)
-    local r = row(pg, 30)
-    label(r, text, -100)
-    local b = mk("TextButton", { Size = UDim2.fromOffset(86, 20), Position = UDim2.new(1, -86, 0.5, -10), BackgroundColor3 = OFF, TextColor3 = TXT, Font = Enum.Font.GothamMedium, TextSize = 11, BorderSizePixel = 0 }, r)
-    corner(b, 4)
-    local function refresh() b.Text = tostring(cfg[key]) end
-    refresh()
-    refreshers[#refreshers + 1] = refresh
-    b.MouseButton1Click:Connect(function()
-        local idx = table.find(opts, cfg[key]) or 0
-        cfg[key] = opts[idx % #opts + 1]
-        refresh()
-    end)
-end
-function B.text(pg, text, key)
-    reg(pg, key)
-    local r = row(pg, 30)
-    label(r, text, -100)
-    local tb = mk("TextBox", { Size = UDim2.fromOffset(86, 20), Position = UDim2.new(1, -86, 0.5, -10), BackgroundColor3 = OFF, TextColor3 = TXT, Font = Enum.Font.GothamMedium, TextSize = 11, ClearTextOnFocus = false, BorderSizePixel = 0, PlaceholderText = "...", Text = tostring(cfg[key]) }, r)
-    corner(tb, 4)
-    refreshers[#refreshers + 1] = function() tb.Text = tostring(cfg[key]) end
-    tb.FocusLost:Connect(function() cfg[key] = tb.Text end)
-end
--- keybind: campo de texto + captura (PC). 4o arg: id do gatilho (cria botao flutuante opcional)
-local TRIG, floatBtns = {}, {}
-local function syncFloat(id)
-    local t = TRIG[id]
-    if not t then return end
-    local want = cfg[t.key .. "_btn"]
-    if want and not floatBtns[id] then
-        local n = 0 for _ in pairs(floatBtns) do n += 1 end
-        local b = mk("TextButton", { Size = UDim2.fromOffset(52, 52), Position = UDim2.new(1, -70, 0.3, n * 60), BackgroundColor3 = BG, Text = t.label, TextColor3 = P, TextWrapped = true, Font = Enum.Font.GothamBold, TextSize = 10 }, gui)
-        corner(b, 26)
-        mk("UIStroke", { Color = P, Thickness = 1.5 }, b)
-        local moved, ds, sp = false, nil, nil
-        b.InputBegan:Connect(function(i)
-            if i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseButton1 then moved, ds, sp = false, i.Position, b.Position end
-        end)
-        b.InputChanged:Connect(function(i)
-            if ds and (i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseMovement) then
-                local d = i.Position - ds
-                if d.Magnitude > 8 then moved = true end
-                if moved then b.Position = UDim2.new(sp.X.Scale, sp.X.Offset + d.X, sp.Y.Scale, sp.Y.Offset + d.Y) end
-            end
-        end)
-        b.InputEnded:Connect(function(i)
-            if ds and (i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseButton1) then
-                if not moved then safe("trig_" .. id, t.fn) end
-                ds = nil
-            end
-        end)
-        floatBtns[id] = b
-    elseif not want and floatBtns[id] then
-        floatBtns[id]:Destroy()
-        floatBtns[id] = nil
-    end
-end
-local capturing
-function B.key(pg, text, key, id)
-    reg(pg, key)
-    if id then reg(pg, key .. "_btn") end
-    local r = row(pg, 30)
-    label(r, text, id and -150 or -100)
-    local tb = mk("TextBox", { Size = UDim2.fromOffset(50, 20), Position = UDim2.new(1, -86, 0.5, -10), BackgroundColor3 = OFF, TextColor3 = TXT, Font = Enum.Font.GothamBold, TextSize = 11, ClearTextOnFocus = false, BorderSizePixel = 0, Text = cfg[key] }, r)
-    corner(tb, 4)
-    local cap = mk("TextButton", { Size = UDim2.fromOffset(30, 20), Position = UDim2.new(1, -30, 0.5, -10), BackgroundColor3 = OFF, TextColor3 = DIM, Text = "...", Font = Enum.Font.GothamBold, TextSize = 11, BorderSizePixel = 0 }, r)
-    corner(cap, 4)
-    refreshers[#refreshers + 1] = function() tb.Text = cfg[key] end
-    tb.FocusLost:Connect(function()
-        local ok, kc = pcall(function() return Enum.KeyCode[tb.Text] end)
-        if ok and kc then cfg[key] = tb.Text end
-        tb.Text = cfg[key]
-    end)
-    cap.MouseButton1Click:Connect(function() capturing = { key = key, tb = tb } cap.Text = "?" task.delay(4, function() cap.Text = "..." capturing = nil end) end)
-    if id then
-        local bt = mk("TextButton", { Size = UDim2.fromOffset(44, 20), Position = UDim2.new(1, -134, 0.5, -10), BackgroundColor3 = OFF, TextColor3 = DIM, Text = "botao", Font = Enum.Font.GothamMedium, TextSize = 10, BorderSizePixel = 0 }, r)
-        corner(bt, 4)
-        local function rf() bt.TextColor3 = cfg[key .. "_btn"] and P or DIM syncFloat(id) end
-        refreshers[#refreshers + 1] = rf
-        rf()
-        bt.MouseButton1Click:Connect(function() cfg[key .. "_btn"] = not cfg[key .. "_btn"] rf() end)
-    end
-end
-function B.color(pg, text, key)
-    reg(pg, key)
-    local wrap = mk("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = nxt(pg) }, pg)
-    mk("UIListLayout", {}, wrap)
-    local r = mk("Frame", { Size = UDim2.new(1, 0, 0, 30), BackgroundTransparency = 1, LayoutOrder = 1 }, wrap)
-    label(r, text, -50)
-    local sw = mk("TextButton", { Size = UDim2.fromOffset(34, 16), Position = UDim2.new(1, -34, 0.5, -8), Text = "", BorderSizePixel = 0 }, r)
-    corner(sw, 4)
-    mk("UIStroke", { Color = LINE, Thickness = 1 }, sw)
-    local pick = mk("Frame", { Size = UDim2.new(1, 0, 0, 0), BackgroundTransparency = 1, Visible = false, LayoutOrder = 2, AutomaticSize = Enum.AutomaticSize.Y }, wrap)
-    mk("UIListLayout", {}, pick)
-    mk("Frame", { Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = LINE, BackgroundTransparency = 0.5, BorderSizePixel = 0, LayoutOrder = 9 }, wrap)
-    local comps = { "H", "S", "V" }
-    local sliders = {}
-    for idx, cname in ipairs(comps) do
-        local sr = mk("Frame", { Size = UDim2.new(1, 0, 0, 20), BackgroundTransparency = 1, LayoutOrder = idx }, pick)
-        mk("TextLabel", { Size = UDim2.fromOffset(14, 20), BackgroundTransparency = 1, Text = cname, TextColor3 = DIM, Font = Enum.Font.GothamBold, TextSize = 10 }, sr)
-        local tr = mk("TextButton", { Size = UDim2.new(1, -24, 0, 4), Position = UDim2.new(0, 20, 0.5, -2), BackgroundColor3 = OFF, Text = "", AutoButtonColor = false, BorderSizePixel = 0 }, sr)
-        corner(tr, 2)
-        local fill = mk("Frame", { BackgroundColor3 = P, BorderSizePixel = 0 }, tr)
-        corner(fill, 2)
-        sliders[idx] = { tr = tr, fill = fill }
-        local function setX(x)
-            local a = math.clamp((x - tr.AbsolutePosition.X) / tr.AbsoluteSize.X, 0, 1)
-            local h, s, v = cfg[key]:ToHSV()
-            local t = { h, s, v }
-            t[idx] = a
-            cfg[key] = Color3.fromHSV(t[1], t[2], t[3])
-            for _, f in ipairs(refreshers) do end
-            sw.BackgroundColor3 = cfg[key]
-            fill.Size = UDim2.new(a, 0, 1, 0)
-        end
-        tr.InputBegan:Connect(function(i)
-            if i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseButton1 then
-                activeSlider = setX
-                for _, p in pairs(pages) do p.ScrollingEnabled = false end
-                setX(i.Position.X)
-            end
-        end)
-    end
-    local function refresh()
-        sw.BackgroundColor3 = cfg[key]
-        local h, s, v = cfg[key]:ToHSV()
-        local t = { h, s, v }
-        for i = 1, 3 do sliders[i].fill.Size = UDim2.new(t[i], 0, 1, 0) end
-    end
-    refresh()
-    refreshers[#refreshers + 1] = refresh
-    sw.MouseButton1Click:Connect(function() pick.Visible = not pick.Visible end)
-end
-function B.button(pg, text, fn)
-    local r = row(pg, 32)
-    local b = mk("TextButton", { Size = UDim2.new(1, -4, 0, 24), Position = UDim2.fromOffset(0, 4), BackgroundColor3 = OFF, Text = text, TextColor3 = TXT, Font = Enum.Font.GothamMedium, TextSize = 11, BorderSizePixel = 0 }, r)
-    corner(b, 5)
-    b.MouseButton1Click:Connect(fn)
-end
-function B.na(pg, text, reason)
-    local r = row(pg, 38)
-    mk("TextLabel", { Size = UDim2.new(1, -40, 0, 20), BackgroundTransparency = 1, Text = text, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = DIM, Font = Enum.Font.Gotham, TextSize = 12 }, r)
-    mk("TextLabel", { Size = UDim2.new(0, 34, 0, 20), Position = UDim2.new(1, -34, 0, 0), BackgroundTransparency = 1, Text = "n/d", TextColor3 = DIM, Font = Enum.Font.GothamBold, TextSize = 10 }, r)
-    mk("TextLabel", { Size = UDim2.new(1, 0, 0, 14), Position = UDim2.fromOffset(0, 20), BackgroundTransparency = 1, Text = reason, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = DIM, Font = Enum.Font.Gotham, TextSize = 10 }, r)
-end
-
--- gatilhos (teclas que o usuario aperta ou botao flutuante)
-local function trig(id, lbl, key, fn) TRIG[id] = { label = lbl, key = key, fn = fn } end
-trig("moon", "Moon", "moon_key", function() cfg.moon_on = not cfg.moon_on refreshAll() end)
-trig("dag", "Dagger", "dag_key", fakeDagger)
-trig("fpd", "Pallet", "fpd_key", nearestPalletFpd)
-trig("boost", "Boost", "boost_key", function() if cfg.boost_on then boostEnd = os.clock() + cfg.boost_dur end end)
-trig("cs", "Speed", "cs_key", function() cfg.cs_on = not cfg.cs_on refreshAll() end)
-trig("fly", "Fly", "fly_key", function() cfg.fly_on = not cfg.fly_on refreshAll() end)
-trig("ctp", "TP", "ctp_key", clickTp)
-trig("smooth", "Smooth", "smooth_key", function() cfg.smooth_on = not cfg.smooth_on refreshAll() end)
-
-track(UIS.InputBegan:Connect(function(input, gpe)
-    if input.UserInputType ~= Enum.UserInputType.Keyboard then return end
-    if capturing then
-        cfg[capturing.key] = input.KeyCode.Name
-        capturing.tb.Text = input.KeyCode.Name
-        capturing = nil
-        return
-    end
-    if gpe or UIS:GetFocusedTextBox() then return end
-    for id, t in pairs(TRIG) do
-        if input.KeyCode.Name == cfg[t.key] then safe("trig_" .. id, t.fn) end
-    end
-end))
-
--- ---------------- ESPECIFICACAO DAS ABAS ----------------
-local STY = { "Sphere", "Ring", "Disc" }
-local MODES = { "Off", "Highlight", "Name", "Both" }
-local function circleOpts(pg, circleKey, styleKey, colorKey, name)
-    B.toggle(pg, "Show " .. name .. " Range Circle", circleKey)
-    B.cycle(pg, "Circle Style", styleKey, STY)
-    B.color(pg, "Circle Color", colorKey)
-end
-local function resetBtn(pg)
-    B.sec(pg, "Padroes")
-    B.button(pg, "Restaurar padroes desta aba", function()
-        local def = D()
-        for _, k in ipairs(tabKeys[pg.Name]) do cfg[k] = def[k] end
-        refreshAll()
-    end)
-end
-
-local pA = addTab("Auto Stuff", "◆")
-B.sec(pA, "Auto Parry")
-B.toggle(pA, "Auto Parry", "parry_on")
-B.key(pA, "Parry Keybind (tecla do jogo)", "parry_key")
-B.slider(pA, "Distance", "parry_dist", 3, 30, 1)
-B.toggle(pA, "Face Killer Direction", "parry_face")
-B.toggle(pA, "Animation (exigir ataque)", "parry_anim")
-circleOpts(pA, "parry_circle", "parry_style", "parry_col", "Parry")
-B.sec(pA, "Auto Crouch")
-B.toggle(pA, "Auto Crouch", "crouch_on")
-B.key(pA, "Crouch Keybind (tecla do jogo)", "crouch_key")
-B.slider(pA, "Radius", "crouch_radius", 5, 40, 1)
-B.toggle(pA, "Crouch (segurar enquanto perto)", "crouch_hold")
-circleOpts(pA, "crouch_circle", "crouch_style", "crouch_col", "Crouch")
-B.sec(pA, "Auto Pallet")
-B.toggle(pA, "Auto Pallet", "pallet_on")
-B.key(pA, "Pallet Keybind (tecla do jogo)", "pallet_key")
-B.slider(pA, "Drop Radius", "pallet_radius", 4, 30, 1)
-B.toggle(pA, "Check Killer Facing", "pallet_face")
-B.toggle(pA, "Drop On Killer Attack", "pallet_attack")
-B.toggle(pA, "Safe Side Swap", "pallet_swap")
-B.slider(pA, "Swap Max", "pallet_swapmax", 1, 5, 1)
-circleOpts(pA, "pallet_circle", "pallet_style", "pallet_col", "Pallet")
-B.sec(pA, "Auto Skillcheck")
-B.toggle(pA, "Auto Skillcheck", "sc_on")
-B.toggle(pA, "Skillcheck (Perfect)", "sc_perfect")
-B.sec(pA, "Auto Moonwalk")
-B.toggle(pA, "Auto Moonwalk", "moon_on")
-B.key(pA, "Moonwalk Keybind", "moon_key", "moon")
-B.slider(pA, "Amplitude (graus)", "moon_amp", 90, 270, 5)
-B.slider(pA, "Stutters (por seg)", "moon_stut", 0, 10, 1)
-B.sec(pA, "Fake Dagger")
-B.key(pA, "Fake Dagger Keybind", "dag_key", "dag")
-B.toggle(pA, "Face Camera Direction", "dag_face")
-B.text(pA, "Animation (ID)", "dag_anim")
-B.slider(pA, "Freeze Duration", "dag_freeze", 0, 2, 0.05)
-B.slider(pA, "Animation Speed", "dag_speed", 0.2, 3, 0.1)
-B.slider(pA, "Cooldown (s)", "dag_cd", 0, 10, 0.5)
-resetBtn(pA)
-
-local pB = addTab("Assistance", "◎")
-B.sec(pB, "Smart Flashlight")
-B.toggle(pB, "Smart Flashlight Target", "flash_on")
-B.slider(pB, "FOV", "flash_fov", 10, 180, 5)
-B.slider(pB, "Max Distance", "flash_dist", 10, 150, 5)
-B.slider(pB, "Aim Smoothness", "flash_smooth", 0.05, 1, 0.05)
-B.toggle(pB, "Silent Beam Lock", "flash_silent", function(on) if on then ensureHook() end end)
-B.toggle(pB, "Visualize Blind", "flash_vis")
-B.sec(pB, "Killer Abilities Tracker")
-B.toggle(pB, "Track Killer Abilities", "trk_on")
-B.toggle(pB, "Show On-Screen HUD", "trk_hud")
-B.cycle(pB, "Indicator Style", "trk_style", { "Lista", "Barras" })
-B.toggle(pB, "Indicator", "trk_ind")
-B.sec(pB, "Gun Assist")
-B.toggle(pB, "Gun Assist Enabled", "gun_on")
-B.slider(pB, "FOV", "gun_fov", 10, 180, 5)
-B.slider(pB, "Max Distance", "gun_dist", 10, 200, 5)
-B.slider(pB, "Aim Smoothness", "gun_smooth", 0.05, 1, 0.05)
-B.toggle(pB, "Silent Aim", "gun_silent", function(on) if on then ensureHook() end end)
-B.toggle(pB, "Visualize Stun", "gun_vis")
-B.sec(pB, "Veil Spear Predictor")
-B.toggle(pB, "Enable Spear Predictor", "spear_on", function(on)
-    if on then for _, d in ipairs(WS:GetDescendants()) do trackSpear(d) end end
-end)
-B.toggle(pB, "Predict Enemy Veil", "spear_enemy")
-B.toggle(pB, "Predict Thrown Tracers", "spear_tracers")
-B.toggle(pB, "Landing Point Marker", "spear_land")
-B.toggle(pB, "Show Distance & Flight", "spear_dist")
-B.toggle(pB, "Enemy Head Target Dots", "spear_dots")
-B.toggle(pB, "Target Lock / Aim Snap", "spear_lock")
-B.toggle(pB, "Spear Auto-Aim (Camera)", "spear_aim")
-B.slider(pB, "Aim FOV Radius", "spear_fov", 10, 180, 5)
-B.toggle(pB, "Show Aim FOV Circle", "spear_showfov")
-B.slider(pB, "Aim Smoothness", "spear_smooth", 0.05, 1, 0.05)
-B.cycle(pB, "Aim Target Part", "spear_part", { "Head", "HumanoidRootPart" })
-B.slider(pB, "Velocidade da lanca (estimativa)", "spear_speed", 20, 300, 5)
-B.toggle(pB, "Gravidade na previsao", "spear_grav")
-B.color(pB, "Trajectory Color", "spear_tcol")
-B.color(pB, "Landing Marker Color", "spear_lcol")
-B.cycle(pB, "Visualization", "spear_vis", { "Pontos", "Esferas" })
-resetBtn(pB)
-
-local pC = addTab("Exploits", "▲")
-B.sec(pC, "Fast Bandage Heal")
-B.na(pC, "Enable Fast Bandage Heal", "tempo de cura e controlado pelo servidor")
-B.na(pC, "Heal Keybind", "depende da funcao acima")
-B.sec(pC, "Force Shoot")
-B.na(pC, "No Shot Delay", "o delay do tiro e aplicado pelo servidor")
-B.toggle(pC, "Force Shoot (atira ao mirar o alvo)", "shoot_force")
-B.sec(pC, "Force Pallet Drop")
-B.key(pC, "Trigger Keybind", "fpd_key", "fpd")
-B.toggle(pC, "TP Other Side", "fpd_tp")
-B.slider(pC, "Max Range", "fpd_range", 5, 60, 1)
-resetBtn(pC)
-
-local pD = addTab("Speed", "»")
-B.sec(pD, "Dash / Boost")
-B.toggle(pD, "Boost Mode", "boost_on")
-B.slider(pD, "Speed Multiplier", "boost_mult", 1, 3, 0.05)
-B.slider(pD, "Duration (s)", "boost_dur", 0.2, 6, 0.1)
-B.key(pD, "Trigger Keybind", "boost_key", "boost")
-B.sec(pD, "Vault Speed")
-B.toggle(pD, "Enable Multiplier", "vault_on")
-B.slider(pD, "Multiplier", "vault_mult", 1, 4, 0.1)
-B.toggle(pD, "Medium Vault", "vault_medium")
-B.toggle(pD, "Affect Windows", "vault_win")
-B.toggle(pD, "Affect Pallets", "vault_pal")
-B.toggle(pD, "Instant Align Snap", "vault_snap")
-B.sec(pD, "Constant Speed")
-B.toggle(pD, "Constant Speed", "cs_on")
-B.slider(pD, "Speed Multiplier", "cs_mult", 1, 3, 0.05)
-B.key(pD, "Toggle Keybind", "cs_key", "cs")
-B.sec(pD, "Aura Speed")
-B.toggle(pD, "Aura Speed", "as_on")
-B.slider(pD, "Speed Multiplier", "as_mult", 1, 3, 0.05)
-B.slider(pD, "Target Radius", "as_radius", 5, 60, 1)
-circleOpts(pD, "as_circle", "as_style", "as_col", "Aura")
-B.sec(pD, "Finesse")
-B.na(pD, "Always Flowstate Vault", "depende do estado de perk do jogo")
-B.na(pD, "Enable Cooldown", "depende da funcao acima")
-B.na(pD, "Cooldown", "depende da funcao acima")
-B.sec(pD, "Quick Recovery")
-B.toggle(pD, "Always Enable Quick Recovery", "qr_on")
-B.toggle(pD, "Auto Detect Equipped Perk", "qr_auto")
-B.slider(pD, "Speed Boost %", "qr_pct", 5, 100, 5)
-B.slider(pD, "Boost Duration", "qr_dur", 0.5, 8, 0.5)
-B.na(pD, "Winded", "estado nao identificavel sem nomes do jogo")
-B.sec(pD, "Fly")
-B.toggle(pD, "Fly", "fly_on")
-B.slider(pD, "Fly Speed", "fly_speed", 10, 150, 5)
-B.key(pD, "Toggle Keybind", "fly_key", "fly")
-B.sec(pD, "Click TP")
-B.key(pD, "Trigger Keybind", "ctp_key", "ctp")
-B.slider(pD, "Height Offset", "ctp_h", 0, 10, 0.5)
-resetBtn(pD)
-
-local pE = addTab("Place", "◉")
-B.sec(pE, "Eyes of Heaven")
-B.toggle(pE, "Eyes of Heaven (so em partida)", "eoh_on")
-B.slider(pE, "Max Distance", "eoh_dist", 20, 500, 10)
-B.cycle(pE, "Generators", "eoh_gmode", MODES)
-B.color(pE, "Generators Color", "eoh_gcol")
-B.cycle(pE, "Pallets Mode", "eoh_pmode", MODES)
-B.color(pE, "Pallets Color", "eoh_pcol")
-B.cycle(pE, "Windows Mode", "eoh_wmode", MODES)
-B.color(pE, "Windows Color", "eoh_wcol")
-B.sec(pE, "Hand Chams")
-B.toggle(pE, "Enable Hand Chams", "hc_on", function(on) if not on then restoreChams() end end)
-B.cycle(pE, "Chams Mode", "hc_mode", { "Highlight", "Material", "Both" })
-B.color(pE, "Chams Color", "hc_col")
-B.color(pE, "Outline Color (Highlight)", "hc_out")
-B.slider(pE, "Transparency", "hc_tr", 0, 1, 0.05)
-B.sec(pE, "Other Game Auras")
-B.toggle(pE, "Aplicar cores", "oa_on", function(on) if not on then restoreAuras() end end)
-B.color(pE, "Survivor Aura Color", "oa_surv")
-B.color(pE, "Generator Aura Color", "oa_gen")
-B.color(pE, "Hook / Spike Aura Color", "oa_hook")
-B.toggle(pE, "Exit Gate Lever Aura", "oa_lever")
-B.color(pE, "Blood Pools Color", "oa_blood")
-B.button(pE, "Restore All Game Auras to Default", function() restoreAuras() end)
-B.sec(pE, "Killer Aura Changer")
-B.toggle(pE, "Enable Killer Aura Changer", "ka_on")
-B.cycle(pE, "Aura Style", "ka_style", { "Fill", "Outline", "Both" })
-B.color(pE, "Killer Aura Color", "ka_col")
-B.toggle(pE, "Rainbow / Chroma Aura", "ka_rainbow")
-B.slider(pE, "Rainbow Speed", "ka_speed", 0.2, 5, 0.1)
-B.button(pE, "Reset Killer Aura to Default", function()
-    cfg.ka_on, cfg.ka_col, cfg.ka_rainbow, cfg.ka_style, cfg.ka_speed = false, P, false, "Both", 1
-    refreshAll()
-end)
-B.sec(pE, "Graphics & Optimization")
-B.toggle(pE, "Low Graphics Mode", "gfx_low")
-B.toggle(pE, "Remove Dynamic Shadows", "gfx_shadows")
-B.sec(pE, "HUD & Interface")
-B.toggle(pE, "DBD HUD", "hud_dbd")
-B.slider(pE, "HUD Scale", "hud_scale", 0.5, 2, 0.05)
-B.slider(pE, "Vertical Position", "hud_y", 0.1, 0.9, 0.05)
-B.toggle(pE, "Hide Roblox Health Bar", "hud_hidehp", hideHealth)
-resetBtn(pE)
-
-local pF = addTab("World", "○")
-B.sec(pF, "Ambient & Lighting")
-B.toggle(pF, "Custom Ambient", "amb_on")
-B.toggle(pF, "Full Bright", "fullbright")
-B.color(pF, "Ambient Color", "amb_col")
-B.color(pF, "Outdoor Ambient", "out_col")
-B.color(pF, "ColorShift Top", "cst_col")
-B.color(pF, "ColorShift Bottom", "csb_col")
-B.slider(pF, "Brightness", "brightness", 0, 5, 0.1)
-B.slider(pF, "Exposure", "exposure", -3, 3, 0.1)
-B.sec(pF, "Skybox Changer")
-B.toggle(pF, "Custom Skybox", "sky_on")
-B.cycle(pF, "Skybox Preset", "sky_preset", { "Padrao", "Vazio", "Custom" })
-B.toggle(pF, "Celestial Bodies", "sky_celestial")
-B.text(pF, "Custom (ID da imagem)", "sky_custom")
-B.sec(pF, "Environment & Camera")
-B.toggle(pF, "Override Time", "time_on")
-B.slider(pF, "Clock Time", "clock", 0, 24, 0.25)
-B.toggle(pF, "Global Shadows", "shadows")
-B.toggle(pF, "Custom Fog", "fog_on")
-B.color(pF, "Fog Color", "fog_col")
-B.slider(pF, "Fog Start", "fog_start", 0, 2000, 10)
-B.slider(pF, "Fog End", "fog_end", 20, 5000, 10)
-B.toggle(pF, "FOV", "fov_on", function(on) if not on then WS.CurrentCamera.FieldOfView = fovOrig end end)
-B.slider(pF, "FOV valor", "fov", 40, 120, 1)
-B.toggle(pF, "Smooth Camera", "smooth_on")
-B.key(pF, "Smooth Keybind", "smooth_key", "smooth")
-B.slider(pF, "Deadzone Radius (graus)", "dead", 0, 10, 0.5)
-B.slider(pF, "Follow Lag Speed", "lag", 1, 30, 1)
-B.slider(pF, "Idle Return (s)", "idle", 0.2, 5, 0.1)
-resetBtn(pF)
-
-showTab("Auto Stuff")
-refreshAll()
-
--- minimizar / reabrir / fechar
-local openBtn = mk("TextButton", { Size = UDim2.fromOffset(40, 40), Position = UDim2.new(0, 10, 0.5, -20), BackgroundColor3 = BG, Text = "", Visible = false }, gui)
-corner(openBtn, 20)
-mk("UIStroke", { Color = P, Thickness = 1.5 }, openBtn)
-local lg2 = logo(openBtn, 26)
-lg2.Position = UDim2.fromOffset(7, 7)
-lg2.Active = false
-openBtn.MouseButton1Click:Connect(function() main.Visible = true openBtn.Visible = false end)
-minBtn.MouseButton1Click:Connect(function() main.Visible = false openBtn.Visible = true end)
-
--- arrastar / sliders
-local dragging, dragStart, startPos = false, nil, nil
-track(top.InputBegan:Connect(function(i)
-    if i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseButton1 then
-        dragging, dragStart, startPos = true, i.Position, main.Position
-    end
-end))
-track(UIS.InputChanged:Connect(function(i)
-    if not (i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseMovement) then return end
-    if activeSlider then activeSlider(i.Position.X)
-    elseif dragging then
-        local d = i.Position - dragStart
-        main.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X, startPos.Y.Scale, startPos.Y.Offset + d.Y)
-    end
-end))
-track(UIS.InputEnded:Connect(function(i)
-    if i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseButton1 then
-        dragging = false
-        if activeSlider then
-            activeSlider = nil
-            for _, p in pairs(pages) do p.ScrollingEnabled = true end
-        end
-    end
-end))
-
--- =====================================================================
--- LIMPEZA
--- =====================================================================
-local function cleanup()
-    hookDead = true
-    silentTarget = nil
-    for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
-    conns = {}
-    gfxApply(false)
-    shadowApply(false)
-    restoreChams()
-    restoreAuras()
-    if flyBV then flyBV:Destroy() end
-    if lightOrig then for k, v in pairs(lightOrig) do pcall(function() Lighting[k] = v end) end end
-    if skyOrig and sky then for _, f in ipairs(SKY_FACES) do pcall(function() sky[f] = skyOrig[f] end) end end
-    if crouchDown then pcall(function() VIM:SendKeyEvent(false, Enum.KeyCode[cfg.crouch_key], false, game) end) end
-    local hum = lp.Character and lp.Character:FindFirstChildOfClass("Humanoid")
-    if hum then
-        hum.AutoRotate = true
-        if ws.set and ws.game then hum.WalkSpeed = ws.game end
-    end
-    pcall(function() WS.CurrentCamera.FieldOfView = fovOrig end)
-    hideHealth(false)
-    if landPart then landPart:Destroy() end
-    pcall(function() folder:Destroy() end)
-    pcall(function() gui:Destroy() end)
-    getgenv().VDCleanup = nil
-end
-getgenv().VDCleanup = cleanup
-xBtn.MouseButton1Click:Connect(cleanup)
