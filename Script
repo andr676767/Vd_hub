@@ -1,0 +1,807 @@
+-- VD HUB COMPLETO (Delta Mobile)
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local VIM = game:GetService("VirtualInputManager")
+local RS = game:GetService("ReplicatedStorage")
+local lp = Players.LocalPlayer
+
+if getgenv().VDCleanup then pcall(getgenv().VDCleanup) end
+if getgenv().VDExtraCleanup then pcall(getgenv().VDExtraCleanup) end
+if getgenv().ESPCleanup then pcall(getgenv().ESPCleanup) end
+
+local function getParent()
+    local ok, ui = pcall(function() return gethui and gethui() end)
+    if ok and ui then return ui end
+    local ok2, core = pcall(function() return game:GetService("CoreGui") end)
+    if ok2 and core then return core end
+    return lp:WaitForChild("PlayerGui")
+end
+local guiParent = getParent()
+
+-- ===== CONFIG =====
+local cfg = {
+    esp = true, injured = true, pallet = true, window = true, forceMatch = false,
+    hideNames = false,
+    fov = false, fovValue = 90,
+    speed = false, speedRange = 14, speedBonus = 2, speedTime = 0.5,
+    aim = false, aimFov = 180, aimSmooth = 0.25, aimWall = true, aimLead = 0.08,
+    killerAura = true, auraDist = 40,
+    skill = false, skillTol = 12,
+    nextKiller = true,
+}
+local KILLER_WORDS = { "killer", "murderer", "assassin", "butcher", "veil" }
+local PATTERNS = { pallet = { "pallet" }, window = { "window", "vault" } }
+local ATTACK_WORDS = { "attack", "swing", "hit", "slash", "lunge", "stab", "strike" }
+local SKILL_WORDS = { "skillcheck", "skill", "qte" }
+local NEEDLE_WORDS = { "needle", "pointer", "indicator", "cursor", "arrow", "hand", "marker" }
+local ZONE_WORDS = { "success", "zone", "good", "target", "perfect", "great", "area" }
+local NEXT_WORDS = { "nextkiller", "killername", "selectedkiller", "currentkiller", "killerselect" }
+
+local PRESETS = {
+    Color3.fromRGB(190, 70, 255), Color3.fromRGB(255, 60, 60),
+    Color3.fromRGB(80, 255, 120), Color3.fromRGB(80, 220, 255),
+    Color3.fromRGB(255, 220, 80), Color3.fromRGB(255, 130, 40),
+    Color3.fromRGB(255, 255, 255),
+}
+local colorIdx = { ok = 3, hurt = 6, killer = 1, pallet = 5, window = 4 }
+local function col(k) return PRESETS[colorIdx[k]] end
+
+local folder = Instance.new("Folder")
+folder.Name = "VDFolder"
+folder.Parent = guiParent
+
+local conns, entries, markers = {}, {}, {}
+local originalFov = workspace.CurrentCamera.FieldOfView
+local matchNow, killerPlr = false, nil
+
+local function track(c) table.insert(conns, c) return c end
+local function norm(s) return string.lower(s):gsub("[%s_%-]", "") end
+local function has(str, list)
+    str = norm(str)
+    for _, w in ipairs(list) do
+        if string.find(str, w, 1, true) then return true end
+    end
+    return false
+end
+
+local function isKiller(plr)
+    local t = plr.Team
+    if t and has(t.Name, KILLER_WORDS) then return true end
+    local r = plr:GetAttribute("Role") or plr:GetAttribute("Team")
+    if typeof(r) == "string" and has(r, KILLER_WORDS) then return true end
+    return false
+end
+
+local function detectMatch()
+    killerPlr = nil
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= lp and isKiller(p) and p.Character then killerPlr = p break end
+    end
+    matchNow = cfg.forceMatch or killerPlr ~= nil or (lp.Character ~= nil and isKiller(lp))
+end
+
+-- ===== ESP JOGADORES =====
+local function removeEntry(plr)
+    local e = entries[plr]
+    if e then
+        pcall(function() e.hl:Destroy() end)
+        pcall(function() e.tag:Destroy() end)
+        entries[plr] = nil
+    end
+end
+
+local function stateOf(plr, char)
+    if isKiller(plr) then return col("killer"), " [killer]" end
+    if cfg.injured then
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        local hurt = hum and hum.Health < hum.MaxHealth
+        if char:GetAttribute("Injured") or plr:GetAttribute("Injured") then hurt = true end
+        if hurt then return col("hurt"), " [machucado]" end
+    end
+    return col("ok"), ""
+end
+
+local function addEntry(plr, char)
+    removeEntry(plr)
+    local root = char:WaitForChild("HumanoidRootPart", 5)
+    if not root then return end
+    local hl = Instance.new("Highlight")
+    hl.Adornee = char
+    hl.FillTransparency = 0.6
+    hl.OutlineTransparency = 0
+    hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    hl.Parent = folder
+    local tag = Instance.new("BillboardGui")
+    tag.Adornee = root
+    tag.Size = UDim2.fromOffset(180, 36)
+    tag.StudsOffset = Vector3.new(0, 3.5, 0)
+    tag.AlwaysOnTop = true
+    tag.Parent = folder
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.fromScale(1, 1)
+    label.BackgroundTransparency = 1
+    label.TextStrokeTransparency = 0
+    label.Font = Enum.Font.GothamBold
+    label.TextSize = 14
+    label.Parent = tag
+    entries[plr] = { hl = hl, tag = tag, label = label, root = root, char = char }
+end
+
+local function setupPlayer(plr)
+    if plr == lp then return end
+    if plr.Character then task.spawn(addEntry, plr, plr.Character) end
+    track(plr.CharacterAdded:Connect(function(c) task.spawn(addEntry, plr, c) end))
+    track(plr.CharacterRemoving:Connect(function() removeEntry(plr) end))
+end
+for _, plr in ipairs(Players:GetPlayers()) do setupPlayer(plr) end
+track(Players.PlayerAdded:Connect(setupPlayer))
+track(Players.PlayerRemoving:Connect(removeEntry))
+
+-- ===== PALLET / JANELA (só em partida) =====
+local function matchKind(inst)
+    if not (inst:IsA("Model") or inst:IsA("BasePart")) then return nil end
+    for kind, list in pairs(PATTERNS) do
+        if has(inst.Name, list) then return kind end
+    end
+end
+local function adorneePart(inst)
+    if inst:IsA("BasePart") then return inst end
+    return inst.PrimaryPart or inst:FindFirstChildWhichIsA("BasePart", true)
+end
+local function removeMarker(inst)
+    local m = markers[inst]
+    if m then pcall(function() m.gui:Destroy() end) markers[inst] = nil end
+end
+local function addMarker(inst, retry)
+    if markers[inst] then return end
+    local kind = matchKind(inst)
+    if not kind then return end
+    local parent = inst.Parent
+    if parent and parent ~= workspace and matchKind(parent) == kind then return end
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p.Character and inst:IsDescendantOf(p.Character) then return end
+    end
+    local part = adorneePart(inst)
+    if not part then
+        if not retry then task.delay(1, function() if inst.Parent then addMarker(inst, true) end end) end
+        return
+    end
+    local gui = Instance.new("BillboardGui")
+    gui.Adornee = part
+    gui.Size = UDim2.fromOffset(100, 20)
+    gui.AlwaysOnTop = true
+    gui.Enabled = false
+    gui.Parent = folder
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.fromScale(1, 1)
+    label.BackgroundTransparency = 1
+    label.TextStrokeTransparency = 0
+    label.Font = Enum.Font.GothamBold
+    label.TextSize = 12
+    label.Parent = gui
+    markers[inst] = { gui = gui, label = label, part = part, kind = kind }
+end
+task.spawn(function()
+    local n = 0
+    for _, inst in ipairs(workspace:GetDescendants()) do
+        addMarker(inst)
+        n += 1
+        if n % 300 == 0 then task.wait() end
+    end
+end)
+track(workspace.DescendantAdded:Connect(function(i) addMarker(i) end))
+track(workspace.DescendantRemoving:Connect(removeMarker))
+
+-- ===== BOOST ANTI-HIT =====
+local boosting, lastBoost = false, 0
+local function playingNames(char)
+    local out = {}
+    local hum = char:FindFirstChildOfClass("Humanoid")
+    local animator = hum and hum:FindFirstChildOfClass("Animator")
+    if animator then
+        for _, t in ipairs(animator:GetPlayingAnimationTracks()) do
+            table.insert(out, t.Name)
+            if t.Animation and t.Animation.Name ~= t.Name then table.insert(out, t.Animation.Name) end
+        end
+    end
+    return out
+end
+local function doBoost(hum)
+    if boosting then return end
+    boosting = true
+    lastBoost = os.clock()
+    local bonus = cfg.speedBonus
+    hum.WalkSpeed = hum.WalkSpeed + bonus
+    task.delay(cfg.speedTime, function()
+        if hum and hum.Parent then hum.WalkSpeed = math.max(0, hum.WalkSpeed - bonus) end
+        boosting = false
+    end)
+end
+
+-- ===== AIMBOT =====
+local function alive(char)
+    local h = char and char:FindFirstChildOfClass("Humanoid")
+    return h and h.Health > 0
+end
+local function visible(from, part, char)
+    if not cfg.aimWall then return true end
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances = { lp.Character, char }
+    return workspace:Raycast(from, part.Position - from, params) == nil
+end
+local function bestTarget()
+    local cam = workspace.CurrentCamera
+    local center = cam.ViewportSize / 2
+    local wantKiller = not isKiller(lp)
+    local best, bestD
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= lp and p.Character and alive(p.Character) and isKiller(p) == wantKiller then
+            local part = p.Character:FindFirstChild("Head") or p.Character:FindFirstChild("HumanoidRootPart")
+            if part then
+                local pos, onScreen = cam:WorldToViewportPoint(part.Position)
+                if onScreen then
+                    local d = (Vector2.new(pos.X, pos.Y) - center).Magnitude
+                    if d <= cfg.aimFov and (not bestD or d < bestD)
+                        and visible(cam.CFrame.Position, part, p.Character) then
+                        best, bestD = part, d
+                    end
+                end
+            end
+        end
+    end
+    return best
+end
+track(RunService.RenderStepped:Connect(function()
+    local cam = workspace.CurrentCamera
+    if cfg.fov then cam.FieldOfView = cfg.fovValue end
+    if not cfg.aim then return end
+    local part = bestTarget()
+    if not part then return end
+    local vel = part.AssemblyLinearVelocity or Vector3.zero
+    local goal = CFrame.new(cam.CFrame.Position, part.Position + vel * cfg.aimLead)
+    cam.CFrame = cam.CFrame:Lerp(goal, math.clamp(cfg.aimSmooth, 0.02, 1))
+end))
+
+-- ===== AURA DO KILLER (só perto) =====
+local auraHl = Instance.new("Highlight")
+auraHl.FillTransparency = 0.5
+auraHl.OutlineTransparency = 0
+auraHl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+auraHl.Enabled = false
+auraHl.Parent = folder
+local auraTag = Instance.new("BillboardGui")
+auraTag.Size = UDim2.fromOffset(140, 24)
+auraTag.StudsOffset = Vector3.new(0, 3.5, 0)
+auraTag.AlwaysOnTop = true
+auraTag.Enabled = false
+auraTag.Parent = folder
+local auraLbl = Instance.new("TextLabel")
+auraLbl.Size = UDim2.fromScale(1, 1)
+auraLbl.BackgroundTransparency = 1
+auraLbl.TextStrokeTransparency = 0
+auraLbl.Font = Enum.Font.GothamBold
+auraLbl.TextSize = 13
+auraLbl.Parent = auraTag
+
+-- ===== AUTO PERÍCIA (gerador e cura) =====
+local scanOn, scanLog, scanSeen = false, {}, {}
+local scanLbl
+local function pathOf(o)
+    local parts = {}
+    while o and o ~= game do table.insert(parts, 1, o.Name) o = o.Parent end
+    return table.concat(parts, ".")
+end
+local function startScan()
+    local pg = lp:FindFirstChild("PlayerGui")
+    if not pg then return end
+    track(pg.DescendantAdded:Connect(function(d)
+        if not scanOn or not d:IsA("GuiObject") then return end
+        local line = d.ClassName .. " " .. pathOf(d):gsub("^Players%.[^%.]+%.", "")
+        if scanSeen[line] then return end
+        scanSeen[line] = true
+        table.insert(scanLog, line)
+        if scanLbl then
+            scanLbl.Text = table.concat(scanLog, "\n", math.max(1, #scanLog - 7))
+        end
+    end))
+end
+startScan()
+
+local function visibleChain(o)
+    local cur = o
+    while cur and not cur:IsA("PlayerGui") do
+        if cur:IsA("GuiObject") and not cur.Visible then return false end
+        if cur:IsA("ScreenGui") and not cur.Enabled then return false end
+        cur = cur.Parent
+    end
+    return true
+end
+
+local skillRoot, lastRootScan = nil, 0
+local function findSkillRoot()
+    if skillRoot and skillRoot.Parent and visibleChain(skillRoot) then return skillRoot end
+    skillRoot = nil
+    if os.clock() - lastRootScan < 0.2 then return nil end
+    lastRootScan = os.clock()
+    local pg = lp:FindFirstChild("PlayerGui")
+    if not pg then return nil end
+    for _, d in ipairs(pg:GetDescendants()) do
+        if d:IsA("GuiObject") and has(d.Name, SKILL_WORDS) and visibleChain(d) then
+            skillRoot = d
+            return d
+        end
+    end
+end
+
+local function findIn(root, words)
+    for _, d in ipairs(root:GetDescendants()) do
+        if d:IsA("GuiObject") and has(d.Name, words) then return d end
+    end
+end
+
+local function pressSkill(root)
+    -- 1) botão dentro da perícia
+    for _, d in ipairs(root:GetDescendants()) do
+        if d:IsA("TextButton") or d:IsA("ImageButton") then
+            pcall(function()
+                for _, ev in ipairs({ "MouseButton1Click", "Activated", "MouseButton1Down" }) do
+                    for _, c in ipairs(getconnections(d[ev])) do c:Fire() end
+                end
+            end)
+        end
+    end
+    -- 2) tecla espaço
+    pcall(function()
+        VIM:SendKeyEvent(true, Enum.KeyCode.Space, false, game)
+        task.wait(0.02)
+        VIM:SendKeyEvent(false, Enum.KeyCode.Space, false, game)
+    end)
+    -- 3) toque no centro da perícia
+    pcall(function()
+        local p = root.AbsolutePosition + root.AbsoluteSize / 2
+        VIM:SendMouseButtonEvent(p.X, p.Y + 36, 0, true, game, 0)
+        task.wait(0.02)
+        VIM:SendMouseButtonEvent(p.X, p.Y + 36, 0, false, game, 0)
+    end)
+end
+
+local pressing = false
+track(RunService.Heartbeat:Connect(function()
+    if not cfg.skill or pressing then return end
+    local root = findSkillRoot()
+    if not root then return end
+    local needle = findIn(root, NEEDLE_WORDS)
+    local zone = findIn(root, ZONE_WORDS)
+    if not needle or not zone then return end
+    local hit = false
+    if needle.Rotation ~= 0 or zone.Rotation ~= 0 then
+        local n = (needle.Rotation % 360 + 360) % 360
+        local z = (zone.Rotation % 360 + 360) % 360
+        hit = math.abs(((n - z + 180) % 360) - 180) <= cfg.skillTol
+    else
+        local nc = needle.AbsolutePosition + needle.AbsoluteSize / 2
+        local zp, zs = zone.AbsolutePosition, zone.AbsoluteSize
+        hit = nc.X >= zp.X and nc.X <= zp.X + zs.X and nc.Y >= zp.Y and nc.Y <= zp.Y + zs.Y
+    end
+    if hit then
+        pressing = true
+        task.spawn(pressSkill, root)
+        task.delay(0.7, function() pressing = false end)
+    end
+end))
+
+-- ===== PRÓXIMO KILLER =====
+local function findNextKiller()
+    for _, root in ipairs({ RS, workspace, lp }) do
+        for _, v in ipairs(root:GetDescendants()) do
+            if (v:IsA("StringValue") or v:IsA("ObjectValue")) and has(v.Name, NEXT_WORDS) then
+                return tostring(v.Value)
+            end
+        end
+        for k, v in pairs(root:GetAttributes()) do
+            if has(k, NEXT_WORDS) then return tostring(v) end
+        end
+    end
+end
+
+-- ===== LOOP PRINCIPAL =====
+local acc, accMatch = 0, 0
+track(RunService.Heartbeat:Connect(function(dt)
+    acc += dt
+    accMatch += dt
+    if accMatch >= 0.5 then accMatch = 0 detectMatch() end
+    local myChar = lp.Character
+    local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
+    local myHum = myChar and myChar:FindFirstChildOfClass("Humanoid")
+
+    if cfg.speed and matchNow and myRoot and myHum and killerPlr and killerPlr.Character
+        and not isKiller(lp) then
+        local kroot = killerPlr.Character:FindFirstChild("HumanoidRootPart")
+        if kroot and (kroot.Position - myRoot.Position).Magnitude <= cfg.speedRange then
+            if os.clock() - lastBoost > 1.2
+                and has(table.concat(playingNames(killerPlr.Character), " "), ATTACK_WORDS) then
+                doBoost(myHum)
+            end
+        end
+    end
+
+    if acc < 0.1 then return end
+    acc = 0
+
+    for plr, e in pairs(entries) do
+        local valid = e.root and e.root.Parent ~= nil
+        local on = cfg.esp and valid
+        e.hl.Enabled = on
+        e.tag.Enabled = on and not cfg.hideNames
+        if on then
+            local c, suffix = stateOf(plr, e.char)
+            e.hl.FillColor, e.hl.OutlineColor, e.label.TextColor3 = c, c, c
+            local txt = plr.DisplayName .. suffix
+            if myRoot then txt = string.format("%s [%dm]", txt, (e.root.Position - myRoot.Position).Magnitude) end
+            e.label.Text = txt
+        end
+    end
+
+    for inst, m in pairs(markers) do
+        local valid = inst.Parent ~= nil and m.part.Parent ~= nil
+        local on = valid and matchNow and cfg[m.kind]
+        m.gui.Enabled = on
+        if on then
+            local c = col(m.kind)
+            local base = m.kind == "pallet" and "Pallet" or "Janela"
+            m.label.TextColor3 = c
+            m.label.Text = myRoot and string.format("%s [%dm]", base, (m.part.Position - myRoot.Position).Magnitude) or base
+        end
+    end
+
+    local target
+    if cfg.killerAura and myRoot and not isKiller(lp) then
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p ~= lp and isKiller(p) and p.Character then
+                local r = p.Character:FindFirstChild("HumanoidRootPart")
+                if r and (r.Position - myRoot.Position).Magnitude <= cfg.auraDist then target = p break end
+            end
+        end
+    end
+    if target and not cfg.esp then
+        local c = col("killer")
+        auraHl.Adornee = target.Character
+        auraHl.FillColor, auraHl.OutlineColor = c, c
+        auraHl.Enabled = true
+        auraTag.Adornee = target.Character:FindFirstChild("HumanoidRootPart")
+        auraLbl.TextColor3 = c
+        auraLbl.Text = target.DisplayName
+        auraTag.Enabled = not cfg.hideNames
+    else
+        auraHl.Enabled = false
+        auraTag.Enabled = false
+    end
+end))
+
+-- ===== HUB =====
+local BG = Color3.fromRGB(12, 10, 18)
+local ROW = Color3.fromRGB(26, 21, 38)
+local PURPLE = Color3.fromRGB(140, 60, 255)
+local OFFC = Color3.fromRGB(60, 55, 75)
+local H = 400
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "VDHub"
+gui.ResetOnSpawn = false
+gui.DisplayOrder = 999
+gui.Parent = guiParent
+
+local main = Instance.new("Frame")
+main.Size = UDim2.fromOffset(250, H)
+main.Position = UDim2.new(0, 20, 0.1, 0)
+main.BackgroundColor3 = BG
+main.BorderSizePixel = 0
+main.Parent = gui
+Instance.new("UICorner", main).CornerRadius = UDim.new(0, 12)
+local stroke = Instance.new("UIStroke", main)
+stroke.Color = PURPLE
+stroke.Thickness = 1.5
+
+local bar = Instance.new("Frame")
+bar.Size = UDim2.new(1, 0, 0, 32)
+bar.BackgroundTransparency = 1
+bar.Active = true
+bar.Parent = main
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -40, 1, 0)
+title.Position = UDim2.new(0, 12, 0, 0)
+title.BackgroundTransparency = 1
+title.Text = "VD HUB"
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.TextColor3 = PURPLE
+title.Font = Enum.Font.GothamBlack
+title.TextSize = 15
+title.Parent = bar
+local minBtn = Instance.new("TextButton")
+minBtn.Size = UDim2.fromOffset(26, 22)
+minBtn.Position = UDim2.new(1, -32, 0, 5)
+minBtn.BackgroundColor3 = ROW
+minBtn.BorderSizePixel = 0
+minBtn.Text = "-"
+minBtn.TextColor3 = Color3.new(1, 1, 1)
+minBtn.Font = Enum.Font.GothamBold
+minBtn.TextSize = 16
+minBtn.Parent = bar
+Instance.new("UICorner", minBtn).CornerRadius = UDim.new(0, 6)
+
+local scroll = Instance.new("ScrollingFrame")
+scroll.Position = UDim2.new(0, 0, 0, 34)
+scroll.Size = UDim2.new(1, 0, 1, -34)
+scroll.BackgroundTransparency = 1
+scroll.BorderSizePixel = 0
+scroll.ScrollBarThickness = 3
+scroll.ScrollBarImageColor3 = PURPLE
+scroll.CanvasSize = UDim2.new()
+scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+scroll.Parent = main
+Instance.new("UIListLayout", scroll).Padding = UDim.new(0, 6)
+local pad = Instance.new("UIPadding", scroll)
+pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 8), UDim.new(0, 8)
+pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 2), UDim.new(0, 8)
+
+local order = 0
+local function nextOrder() order += 1 return order end
+
+local function section(text)
+    local l = Instance.new("TextLabel")
+    l.Size = UDim2.new(1, 0, 0, 18)
+    l.BackgroundTransparency = 1
+    l.Text = string.upper(text)
+    l.TextXAlignment = Enum.TextXAlignment.Left
+    l.TextColor3 = Color3.fromRGB(150, 130, 190)
+    l.Font = Enum.Font.GothamBold
+    l.TextSize = 11
+    l.LayoutOrder = nextOrder()
+    l.Parent = scroll
+end
+
+local function toggle(text, key, onChange)
+    local row = Instance.new("Frame")
+    row.Size = UDim2.new(1, 0, 0, 32)
+    row.BackgroundColor3 = ROW
+    row.BorderSizePixel = 0
+    row.LayoutOrder = nextOrder()
+    row.Parent = scroll
+    Instance.new("UICorner", row).CornerRadius = UDim.new(0, 8)
+    local l = Instance.new("TextLabel")
+    l.Size = UDim2.new(1, -64, 1, 0)
+    l.Position = UDim2.new(0, 10, 0, 0)
+    l.BackgroundTransparency = 1
+    l.Text = text
+    l.TextXAlignment = Enum.TextXAlignment.Left
+    l.TextColor3 = Color3.new(1, 1, 1)
+    l.Font = Enum.Font.Gotham
+    l.TextSize = 12
+    l.Parent = row
+    local b = Instance.new("TextButton")
+    b.Size = UDim2.fromOffset(46, 22)
+    b.Position = UDim2.new(1, -54, 0.5, -11)
+    b.BorderSizePixel = 0
+    b.TextColor3 = Color3.new(1, 1, 1)
+    b.Font = Enum.Font.GothamBold
+    b.TextSize = 11
+    b.Parent = row
+    Instance.new("UICorner", b).CornerRadius = UDim.new(0, 11)
+    local function refresh()
+        b.Text = cfg[key] and "ON" or "OFF"
+        b.BackgroundColor3 = cfg[key] and PURPLE or OFFC
+    end
+    refresh()
+    b.MouseButton1Click:Connect(function()
+        cfg[key] = not cfg[key]
+        refresh()
+        if onChange then onChange(cfg[key]) end
+    end)
+end
+
+local function button(text, color, fn)
+    local b = Instance.new("TextButton")
+    b.Size = UDim2.new(1, 0, 0, 30)
+    b.BackgroundColor3 = color
+    b.BorderSizePixel = 0
+    b.Text = text
+    b.TextColor3 = Color3.new(1, 1, 1)
+    b.Font = Enum.Font.GothamBold
+    b.TextSize = 12
+    b.LayoutOrder = nextOrder()
+    b.Parent = scroll
+    Instance.new("UICorner", b).CornerRadius = UDim.new(0, 8)
+    b.MouseButton1Click:Connect(function() fn(b) end)
+    return b
+end
+
+local function colorButton(text, key)
+    local b
+    b = button(text, col(key), function()
+        colorIdx[key] = colorIdx[key] % #PRESETS + 1
+        b.BackgroundColor3 = col(key)
+    end)
+    b.TextColor3 = Color3.new(0, 0, 0)
+    b.TextStrokeTransparency = 0.7
+end
+
+local activeSlider
+local function slider(text, key, min, max, step)
+    local row = Instance.new("Frame")
+    row.Size = UDim2.new(1, 0, 0, 46)
+    row.BackgroundColor3 = ROW
+    row.BorderSizePixel = 0
+    row.LayoutOrder = nextOrder()
+    row.Parent = scroll
+    Instance.new("UICorner", row).CornerRadius = UDim.new(0, 8)
+    local l = Instance.new("TextLabel")
+    l.Size = UDim2.new(1, -20, 0, 20)
+    l.Position = UDim2.new(0, 10, 0, 4)
+    l.BackgroundTransparency = 1
+    l.TextXAlignment = Enum.TextXAlignment.Left
+    l.TextColor3 = Color3.new(1, 1, 1)
+    l.Font = Enum.Font.Gotham
+    l.TextSize = 12
+    l.Parent = row
+    local tr = Instance.new("TextButton")
+    tr.Size = UDim2.new(1, -20, 0, 16)
+    tr.Position = UDim2.new(0, 10, 0, 26)
+    tr.BackgroundColor3 = OFFC
+    tr.BorderSizePixel = 0
+    tr.Text = ""
+    tr.AutoButtonColor = false
+    tr.Parent = row
+    Instance.new("UICorner", tr).CornerRadius = UDim.new(0, 8)
+    local fill = Instance.new("Frame")
+    fill.BackgroundColor3 = PURPLE
+    fill.BorderSizePixel = 0
+    fill.Parent = tr
+    Instance.new("UICorner", fill).CornerRadius = UDim.new(0, 8)
+    local function render()
+        fill.Size = UDim2.new(math.clamp((cfg[key] - min) / (max - min), 0, 1), 0, 1, 0)
+        l.Text = string.format("%s: %s", text, tostring(cfg[key]))
+    end
+    render()
+    local function setFromX(x)
+        local a = math.clamp((x - tr.AbsolutePosition.X) / tr.AbsoluteSize.X, 0, 1)
+        cfg[key] = math.floor((min + (max - min) * a) / step + 0.5) * step
+        render()
+    end
+    tr.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.Touch
+            or input.UserInputType == Enum.UserInputType.MouseButton1 then
+            activeSlider = setFromX
+            scroll.ScrollingEnabled = false
+            setFromX(input.Position.X)
+        end
+    end)
+end
+
+section("ESP")
+toggle("ESP jogadores", "esp")
+toggle("Machucado x normal", "injured")
+toggle("ESP pallet (partida)", "pallet")
+toggle("ESP janela (partida)", "window")
+toggle("Forçar modo partida", "forceMatch")
+toggle("Ocultar nomes", "hideNames")
+toggle("Aura do killer (perto)", "killerAura")
+
+section("Cores")
+colorButton("Cor: sobrevivente", "ok")
+colorButton("Cor: machucado", "hurt")
+colorButton("Cor: killer", "killer")
+colorButton("Cor: pallet", "pallet")
+colorButton("Cor: janela", "window")
+
+section("Câmera")
+toggle("Alterar FOV", "fov", function(on)
+    if not on then workspace.CurrentCamera.FieldOfView = originalFov end
+end)
+slider("FOV", "fovValue", 70, 120, 1)
+
+section("Mira")
+toggle("Aimbot", "aim")
+toggle("Ignorar alvo atrás de parede", "aimWall")
+slider("Raio da mira (px)", "aimFov", 60, 400, 10)
+slider("Suavidade", "aimSmooth", 0.05, 1, 0.05)
+
+section("Defesa")
+toggle("Boost anti-hit", "speed")
+slider("Alcance do killer", "speedRange", 8, 30, 1)
+slider("Bônus de velocidade", "speedBonus", 0.5, 4, 0.5)
+
+section("Auto perícia")
+toggle("Auto perícia (gerador/cura)", "skill")
+slider("Tolerância (graus)", "skillTol", 4, 30, 1)
+toggle("Escanear perícia", "scanOnFlag", function(on)
+    scanOn = on
+    if on then scanLog, scanSeen = {}, {} end
+end)
+button("Copiar resultado do scan", ROW, function()
+    pcall(function() setclipboard(table.concat(scanLog, "\n")) end)
+end)
+scanLbl = Instance.new("TextLabel")
+scanLbl.Size = UDim2.new(1, 0, 0, 90)
+scanLbl.BackgroundTransparency = 1
+scanLbl.TextWrapped = true
+scanLbl.TextXAlignment = Enum.TextXAlignment.Left
+scanLbl.TextYAlignment = Enum.TextYAlignment.Top
+scanLbl.Text = ""
+scanLbl.TextColor3 = Color3.fromRGB(170, 150, 210)
+scanLbl.Font = Enum.Font.Code
+scanLbl.TextSize = 9
+scanLbl.LayoutOrder = nextOrder()
+scanLbl.Parent = scroll
+
+section("Partida")
+toggle("Mostrar próximo killer", "nextKiller")
+local nextLbl = Instance.new("TextLabel")
+nextLbl.Size = UDim2.new(1, 0, 0, 26)
+nextLbl.BackgroundTransparency = 1
+nextLbl.TextWrapped = true
+nextLbl.Text = "Killer: ?"
+nextLbl.TextColor3 = Color3.fromRGB(200, 180, 240)
+nextLbl.Font = Enum.Font.GothamBold
+nextLbl.TextSize = 12
+nextLbl.LayoutOrder = nextOrder()
+nextLbl.Parent = scroll
+task.spawn(function()
+    while gui.Parent do
+        nextLbl.Text = cfg.nextKiller and ("Killer: " .. (findNextKiller() or "não achei")) or ""
+        task.wait(3)
+    end
+end)
+
+local closeBtn = button("Fechar hub", Color3.fromRGB(110, 30, 50), function() end)
+
+local minimized = false
+minBtn.MouseButton1Click:Connect(function()
+    minimized = not minimized
+    scroll.Visible = not minimized
+    main.Size = minimized and UDim2.fromOffset(250, 32) or UDim2.fromOffset(250, H)
+    minBtn.Text = minimized and "+" or "-"
+end)
+
+local dragging, dragStart, startPos = false, nil, nil
+track(bar.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.Touch
+        or input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging, dragStart, startPos = true, input.Position, main.Position
+    end
+end))
+track(UIS.InputChanged:Connect(function(input)
+    local isMove = input.UserInputType == Enum.UserInputType.Touch
+        or input.UserInputType == Enum.UserInputType.MouseMovement
+    if not isMove then return end
+    if activeSlider then
+        activeSlider(input.Position.X)
+    elseif dragging then
+        local d = input.Position - dragStart
+        main.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X,
+            startPos.Y.Scale, startPos.Y.Offset + d.Y)
+    end
+end))
+track(UIS.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.Touch
+        or input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = false
+        activeSlider = nil
+        scroll.ScrollingEnabled = true
+    end
+end))
+
+-- ===== LIMPEZA =====
+local function cleanup()
+    for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
+    conns = {}
+    for plr in pairs(entries) do removeEntry(plr) end
+    for inst in pairs(markers) do removeMarker(inst) end
+    pcall(function() workspace.CurrentCamera.FieldOfView = originalFov end)
+    pcall(function() folder:Destroy() end)
+    pcall(function() gui:Destroy() end)
+    getgenv().VDCleanup = nil
+end
+getgenv().VDCleanup = cleanup
+closeBtn.MouseButton1Click:Connect(cleanup)
